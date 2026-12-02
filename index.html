@@ -6,14 +6,14 @@
 <title>Planify</title>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <style>
-:root{--blue:#1f3a5f;--red:#d3122a;--bg:#fff;--surface:#fff;--ink:#14213d;--muted:#5f6b85;--line:#d3dce8;
+:root{--blue:#1f3a5f;--red:#d3122a;--bg:#fff;--surface:#fff;--ink:#14213d;--muted:#46536e;--line:#d3dce8;
 --accent:var(--blue);--accent-ink:#fff;--accent-soft:#e4ecf6;--accent-text:#1f3a5f;
 --good:#1a7a40;--good-soft:#e1f2e7;--warn:#8a5200;--warn-soft:#fbeccc;
 --grad:linear-gradient(120deg,#1f3a5f 0%,#27507d 60%,#0f766e 100%);
 --page:linear-gradient(165deg,#edf1f7 0%,#fff 45%,#edf5f4 100%);
 --display:'Bricolage Grotesque','Trebuchet MS',system-ui,sans-serif;--body:'IBM Plex Sans',system-ui,sans-serif;--mono:'IBM Plex Mono',ui-monospace,Menlo,monospace;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1722;--surface:#172131;--ink:#e8eef6;--muted:#9fb0c6;--line:#283548;--accent:#8fb8e8;--accent-ink:#0f1722;--accent-soft:#1e3350;--accent-text:#b3d1f2;--good:#6cc98a;--good-soft:#173324;--warn:#e0a23c;--warn-soft:#3a2d12;--page:linear-gradient(165deg,#13233a 0%,#0f1722 45%,#10262a 100%);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0f1722;--surface:#172131;--ink:#e8eef6;--muted:#9fb0c6;--line:#283548;--accent:#8fb8e8;--accent-ink:#0f1722;--accent-soft:#1e3350;--accent-text:#b3d1f2;--good:#6cc98a;--good-soft:#173324;--warn:#e0a23c;--warn-soft:#3a2d12;--page:linear-gradient(165deg,#13233a 0%,#0f1722 45%,#10262a 100%);color-scheme:dark}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1722;--surface:#172131;--ink:#e8eef6;--muted:#bccadc;--line:#283548;--accent:#8fb8e8;--accent-ink:#0f1722;--accent-soft:#1e3350;--accent-text:#b3d1f2;--good:#6cc98a;--good-soft:#173324;--warn:#e0a23c;--warn-soft:#3a2d12;--page:linear-gradient(165deg,#13233a 0%,#0f1722 45%,#10262a 100%);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1722;--surface:#172131;--ink:#e8eef6;--muted:#bccadc;--line:#283548;--accent:#8fb8e8;--accent-ink:#0f1722;--accent-soft:#1e3350;--accent-text:#b3d1f2;--good:#6cc98a;--good-soft:#173324;--warn:#e0a23c;--warn-soft:#3a2d12;--page:linear-gradient(165deg,#13233a 0%,#0f1722 45%,#10262a 100%);color-scheme:dark}
 *{box-sizing:border-box}html,body{margin:0}
 body{background:var(--bg) var(--page) fixed;color:var(--ink);font:15px/1.45 var(--body);padding:0 max(16px,env(safe-area-inset-right,0px)) 96px max(16px,env(safe-area-inset-left,0px))}
 .wrap{max-width:720px;margin:0 auto;display:grid;gap:16px;padding-top:calc(14px + env(safe-area-inset-top,0px))}
@@ -73,7 +73,10 @@ img,svg,canvas,input,select,textarea{max-width:100%}
 .scroll{-webkit-overflow-scrolling:touch}
 .dayseg{display:none;grid-template-columns:repeat(5,1fr);gap:6px}.dayseg .btn{padding:8px 0;min-width:0}
 @media (max-width:640px){.dayseg{display:grid}.dv0 [data-d]:not([data-d="0"]),.dv1 [data-d]:not([data-d="1"]),.dv2 [data-d]:not([data-d="2"]),.dv3 [data-d]:not([data-d="3"]),.dv4 [data-d]:not([data-d="4"]){display:none}.scroll table{min-width:0}}
-details.card summary{cursor:pointer;font-weight:600}details.card[open] summary{margin-bottom:8px}details.card ul{margin:8px 0;padding-left:20px;display:grid;gap:6px}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script></head>
+details.card summary{cursor:pointer;font-weight:600}details.card[open] summary{margin-bottom:8px}details.card ul{margin:8px 0;padding-left:20px;display:grid;gap:6px}.k{font-weight:700;color:var(--accent-text);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--red)}
+.here{border:2px solid var(--accent);background:var(--accent-soft)}.here b{font-size:1.05rem}
+.btn.on{font-weight:700;box-shadow:inset 0 -3px 0 var(--red)}nav button.on{font-weight:700}
+.field label{font-weight:500}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script></head>
 <body>
 <div class="wrap"><div class="top" id="top"></div><div id="search" hidden></div><div id="clock"></div><div id="alert"></div><main id="main"></main></div>
 <nav id="nav" aria-label="Secciones"></nav>
