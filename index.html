@@ -27,8 +27,6 @@ button,select,input{font:inherit;color:inherit}
 .brand span{color:var(--muted);font-size:.85rem}
 .clock{background:var(--grad);color:#fff;border-radius:14px;padding:10px 12px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 6px 20px rgba(27,79,163,.25)}
 .clock-main{display:flex;align-items:center;gap:10px}.clock-now{display:grid;line-height:1.15;min-width:120px;text-align:center}.clock-now .mono{font-size:1.15rem}.clock-now small{color:inherit;opacity:.85}
-.clock .ic,.clock .tg,.sim select{background:rgba(255,255,255,.2);color:#fff;border:0;border-radius:10px;cursor:pointer}
-.clock .ic{width:40px;height:40px;font-size:1.4rem}.clock .tg{padding:8px 10px;font-weight:600}.sim{display:flex;align-items:center;gap:8px;font-size:.85rem}.sim select{padding:8px}.sim option{color:#000}
 :disabled{opacity:.5;cursor:default}.clock .off{flex-basis:100%;font-size:.8rem}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:10px;min-width:0;box-shadow:0 2px 10px rgba(20,33,61,.05)}
 .card.hero{border:2px solid transparent;background:linear-gradient(var(--surface),var(--surface)) padding-box,var(--grad) border-box}
@@ -76,7 +74,43 @@ img,svg,canvas,input,select,textarea{max-width:100%}
 details.card summary{cursor:pointer;font-weight:600}details.card[open] summary{margin-bottom:8px}details.card ul{margin:8px 0;padding-left:20px;display:grid;gap:6px}.k{font-weight:700;color:var(--accent-text);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px;text-decoration-color:var(--red)}
 .here{border:2px solid var(--accent);background:var(--accent-soft)}.here b{font-size:1.05rem}
 .btn.on{font-weight:700;box-shadow:inset 0 -3px 0 var(--red)}nav button.on{font-weight:700}
-.field label{font-weight:500}</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script></head>
+.field label{font-weight:500}
+/* ---- estilos que antes se inyectaban desde app.js ---- */
+html{font-size:17px}body{line-height:1.5}
+.card{border-radius:18px!important;padding:18px!important;margin-bottom:16px!important}
+.card h2,.card h3{margin:0 0 6px!important;font-size:1.2rem!important}
+small{font-size:.95rem!important;line-height:1.45}
+.btn{min-height:52px!important;font-size:1.02rem!important;border-radius:14px!important;padding:10px 16px!important}
+.btn.small{min-height:44px!important;font-size:.95rem!important}
+.btn.big{min-height:60px!important;font-size:1.15rem!important;font-weight:700}
+input[type=text],input[type=number],input[type=password],input[type=search],select.f,select,textarea{min-height:52px!important;font-size:1.05rem!important;border-radius:12px!important;width:100%;box-sizing:border-box}
+input[type=checkbox]{width:24px!important;height:24px!important;min-height:0!important}
+.field{margin-bottom:14px!important}.field>label,.field label{display:block;font-weight:700;margin-bottom:6px;font-size:1.02rem}
+.field input.bad,.field select.bad{border:3px solid #d93025!important;background:#fff4f2!important}
+.ferr{display:block;color:#b3261e;font-weight:600;margin-top:6px}
+:focus-visible{outline:4px solid #f5a623!important;outline-offset:2px}
+.stepbox{background:rgba(120,140,255,.08);border:2px solid rgba(120,140,255,.28);border-radius:16px;padding:14px;margin:14px 0}
+.stepbox h4{display:flex;align-items:center;gap:10px;margin:0 0 10px;font-size:1.1rem}
+.num{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:50%;background:#4b5bd6;color:#fff;font-weight:800}
+.need{display:block;background:rgba(245,166,35,.16);border-radius:10px;padding:8px 10px;margin-bottom:10px}
+.pwwrap{position:relative;display:block}.pwwrap input{padding-right:104px!important}
+.pwtog{position:absolute;right:6px;top:6px;height:40px;min-width:92px;border:0;border-radius:10px;background:#e9ecff;color:#2a3170;font-weight:700;font-size:.95rem;cursor:pointer}
+.pwl{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}.pwl li{font-size:1rem;color:#8a4b00;font-weight:600}.pwl li.okk{color:#1b7a3a}
+.rcs{margin-top:6px;font-weight:600;color:#1b7a3a}
+.or{text-align:center;opacity:.7;margin:8px 0}
+.checks{display:grid;gap:8px}.chk{display:flex!important;align-items:center;gap:10px;background:rgba(120,140,255,.08);border-radius:12px;padding:10px 12px;font-weight:600!important;min-height:48px}
+.wizhead{margin:4px 0 10px}.wizhead b{display:block;font-size:1.3rem}
+.wizbar{height:10px;border-radius:99px;background:rgba(120,140,255,.2);margin-top:10px;overflow:hidden}.wizbar i{display:block;height:100%;background:#4b5bd6;border-radius:99px;transition:width .3s}
+.seg.wiz{display:grid!important;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+.seg.wiz .btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:84px!important;text-align:center;line-height:1.2;white-space:normal}
+.seg.wiz .wi{font-size:1.8rem}.seg.wiz .btn.on{background:#4b5bd6!important;color:#fff!important;border-color:#4b5bd6!important}
+.card.here{border-left:8px solid #f5a623!important}
+#nav button{min-height:64px!important}#nav button span{font-size:.9rem!important;font-weight:700}#nav svg{width:28px!important;height:28px!important}
+.li{padding:12px 4px!important;gap:10px}
+.chip{font-size:.9rem!important;padding:4px 10px!important}
+.login .logo{text-align:center;margin-bottom:10px}.login .logo b{display:block;font-size:1.5rem}
+@media(min-width:640px){.seg.wiz{grid-template-columns:repeat(3,1fr)}}
+</style><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script></head>
 <body>
 <div class="wrap"><div class="top" id="top"></div><div id="search" hidden></div><div id="clock"></div><div id="alert"></div><main id="main"></main></div>
 <nav id="nav" aria-label="Secciones"></nav>
