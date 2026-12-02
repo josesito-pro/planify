@@ -9,7 +9,7 @@ function buildTimes(){for(const sh of ['M','V']){const c=CFG[sh];let t=mmn(c.ini
 const shiftOf=p=>p<PER?'M':'V',valid=p=>p%PER<CFG[shiftOf(p)].n;buildTimes();
 const RC=p=>REC[shiftOf(p)],isRecAfter=p=>{const c=CFG[shiftOf(p)];return c.rec>0&&c.recDur>0&&c.rec<c.n&&p%PER===c.rec-1},turnoP=p=>p<PER?'Matutino':'Vespertino',covers=(t,p)=>!t.turno||t.turno==='Ambos'||t.turno===turnoP(p);
 function seeded(s){return()=>(s=(s*1664525+1013904223)%4294967296)/4294967296}
-function generate(st){for(let s=1;s<500;s++){const r=gen1(st,s);if(r)return r}return null}
+function generate(st){st._err='';for(let s=1;s<500;s++){const r=gen1(st,s);if(r)return r}return null}
 const capOf=t=>{const b=t.maxf||t.base;return b?b+(t.exa||0):null};
 const nombLabel=t=>({medio:'Medio tiempo · 20 h',tres:'Tres cuartos de tiempo · 30 h',tc:'Tiempo completo · 40 h',asig:'Por horas de asignatura'})[t.nomb]||'Nombramiento sin definir';
 const baseFor=(st,g)=>{const cat=(st.catalog||[]).filter(x=>x.sem===(st.gsem||{})[g]);return [...(cat.length?cat.map(x=>({n:x.n,h:x.h})):st.subjects),...(st.sm||[]).filter(x=>x.spec&&x.spec===(st.gspec||{})[g]&&x.sem===(st.gsem||{})[g]).map(x=>({n:x.n,h:x.h}))]};
@@ -17,7 +17,7 @@ const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>(
   const rnd=seeded(seed*7919),load={};st.teachers.forEach(t=>load[t.id]=0);const jobs=[];
   for(const g of st.groups)for(const s of subsFor(st,g)){
     if(!(s.h>0))continue;if(s.n==='Tutoría'){const tt=(st.gtutor||{})[g];if(!tt||!(tt in load))continue;load[tt]+=s.h;jobs.push({g,s:s.n,t:tt,h:s.h});continue}
-    const el=st.teachers.filter(t=>t.subjects.includes(s.n)&&(!GT[g]||!t.turno||t.turno==='Ambos'||t.turno===GT[g]));if(!el.length)return null;
+    const el=st.teachers.filter(t=>t.subjects.includes(s.n)&&(!GT[g]||!t.turno||t.turno==='Ambos'||t.turno===GT[g]));if(!el.length){st._err='La materia "'+s.n+'" del grupo '+g+' no tiene ningún maestro que la imparta en el turno '+(GT[g]||'Matutino')+'. Revisa las materias y el turno del maestro en Configurar → Maestros.';return null}
     const cp=t=>capOf(t)||40,ok=el.filter(t=>!capOf(t)||load[t.id]+s.h<=capOf(t));if(!ok.length)st._w.push(g+' · '+s.n);const pool=ok.length?ok:el;pool.sort((a,b)=>load[a.id]/cp(a)-load[b.id]/cp(b)||rnd()-.5);const mn=load[pool[0].id]/cp(pool[0]),pf=pool.find(t=>(t.prefs||[]).includes(g)&&load[t.id]/cp(t)<=mn+.12),ch=pf||pool[0];load[ch.id]+=s.h;jobs.push({g,s:s.n,t:ch.id,h:s.h});
   }
   jobs.sort((a,b)=>load[b.t]-load[a.t]||rnd()-.5);
@@ -28,7 +28,7 @@ const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>(
       if(gb.has(j.g+'|'+d+'|'+p)||tb.has(j.t+'|'+d+'|'+p))continue;
       const sc=(sd[j.g+'|'+j.s+'|'+d]||0)*100+(td[j.t+'|'+d]||0)*3+rnd()*8+p*.6;if(sc<bs){bs=sc;best=[d,p]}
     }
-    if(!best)return null;
+    if(!best){const tn=(st.teachers.find(x=>x.id===j.t)||{}).name||'un maestro';st._err='No hay hora libre para colocar "'+j.s+'" del grupo '+j.g+' con '+tn+'. Casi siempre significa que hay más horas de clase que horas disponibles para ese maestro: asigna más maestros a esa materia o reduce horas.';return null}
     const [d,p]=best;gb.add(j.g+'|'+d+'|'+p);tb.add(j.t+'|'+d+'|'+p);
     sd[j.g+'|'+j.s+'|'+d]=(sd[j.g+'|'+j.s+'|'+d]||0)+1;td[j.t+'|'+d]=(td[j.t+'|'+d]||0)+1;
     out.push({g:j.g,s:j.s,t:j.t,d,p});
@@ -83,7 +83,7 @@ function regen(){
   const r=generate(S);
   if(r){S.schedule=r;S.makeup=[];S.status={};S.declined={};const h=S.teachers.map(t=>hoursOf(t.id));
     ui.msg={ok:1,t:'Horario generado sin choques. Carga por maestro: de '+Math.min(...h)+' a '+Math.max(...h)+' horas a la semana.'+(S._w&&S._w.length?' ⚠ '+S._w.length+' asignación(es) superan el límite de horas de algún maestro; revisa Maestros → Horas.':'')}}
-  else ui.msg={ok:0,t:'No se pudo repartir sin choques. Revisa que cada materia tenga al menos un maestro y que las horas no pasen de '+(DAYS.length*CFG.M.n)+' por grupo, y que el turno de cada grupo tenga horas en Jornada y receso.'};
+  else ui.msg={ok:0,t:(S._err||'No se pudo repartir sin choques.')+' Además revisa que las horas no pasen de '+(DAYS.length*CFG.M.n)+' por grupo y que cada turno tenga horas en Jornada y receso.'};
   save();
 }
 const chip=(k,t)=>`<span class="chip ${k}">${esc(t)}</span>`;
@@ -316,7 +316,7 @@ render=function(){
 };
 function friendly(m){
   if(/Invalid login/i.test(m))return{f:'lp',t:'El correo o la contraseña no coinciden. Revisa mayúsculas y espacios, o toca "¿Olvidaste tu contraseña?".'};
-  if(/not confirmed/i.test(m))return{f:'lu',t:'Aún no confirmas tu correo. Abre el mensaje que te enviamos y toca el enlace.'};
+  if(/not confirmed/i.test(m))return{f:'lu',t:'Aún no confirmas tu correo. Abre el mensaje que te enviamos y toca el enlace. Si no lo ves, revisa la carpeta de Spam o Correo no deseado.'};
   if(/already registered/i.test(m))return{f:'ru',t:'Ese correo ya tiene una cuenta. Toca "Ya tengo cuenta" e inicia sesión.'};
   if(/rate limit|too many|seconds/i.test(m))return{f:'',t:'Se hicieron demasiados intentos. Espera unos minutos y vuelve a probar.'};
   if(/password/i.test(m))return{f:'rp',t:'Esa contraseña no es suficientemente segura. Usa 8 o más caracteres con letras y números.'};
@@ -571,7 +571,7 @@ document.addEventListener('click',async ev=>{
         await sb.auth.signOut();S.sess=null;S.prof=null;
         if(r.data==='ok'){localStorage.removeItem('planify.pend');ui.msg={ok:1,t:'Solicitud enviada. Cuando Dirección la apruebe, entra con tu correo y tu contraseña.'}}
         else ui.msg={ok:0,t:r.error?r.error.message:r.data};
-      }else ui.msg={ok:1,t:'Cuenta creada. Confirma tu correo y luego inicia sesión para enviar tu solicitud.'};
+      }else ui.msg={ok:1,t:'Cuenta creada. Te enviamos un correo de confirmación a tu correo institucional. Si no lo ves en la bandeja de entrada, revisa la carpeta de Spam o Correo no deseado. Abre el mensaje, toca el enlace y luego inicia sesión aquí para enviar tu solicitud. Sin confirmar el correo no puedes continuar.'};
       render();
     }else if(a==='logout'){ui.mfaLogin=null;await sb.auth.signOut();S.sess=null;S.prof=null;ui.msg=null;render()}
     else if(a==='set'){
