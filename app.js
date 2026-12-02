@@ -12,7 +12,7 @@ function seeded(s){return()=>(s=(s*1664525+1013904223)%4294967296)/4294967296}
 function generate(st){st._err='';for(let s=1;s<500;s++){const r=gen1(st,s);if(r)return r}return null}
 const capOf=t=>{const b=t.maxf||t.base;return b?b+(t.exa||0):null};
 const nombLabel=t=>({medio:'Medio tiempo · 20 h',tres:'Tres cuartos de tiempo · 30 h',tc:'Tiempo completo · 40 h',asig:'Por horas de asignatura'})[t.nomb]||'Nombramiento sin definir';
-const baseFor=(st,g)=>{const cat=(st.catalog||[]).filter(x=>x.sem===(st.gsem||{})[g]);return [...(cat.length?cat.map(x=>({n:x.n,h:x.h})):st.subjects),...(st.sm||[]).filter(x=>x.spec&&x.spec===(st.gspec||{})[g]&&x.sem===(st.gsem||{})[g]).map(x=>({n:x.n,h:x.h}))]};
+const baseFor=(st,g)=>{const cat=(st.catalog||[]).filter(x=>x.sem===(st.gsem||{})[g]&&(!x.sp||x.sp===(st.gspec||{})[g]));return [...(cat.length?cat.map(x=>({n:x.n,h:x.h})):st.subjects),...(st.sm||[]).filter(x=>x.spec&&x.spec===(st.gspec||{})[g]&&x.sem===(st.gsem||{})[g]).map(x=>({n:x.n,h:x.h}))]};
 const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>({n:x.n,h:x.h})):baseFor(st,g);if((st.gtutor||{})[g]&&!L.some(x=>x.n==='Tutoría'))L.push({n:'Tutoría',h:1});return L};function gen1(st,seed){const GT=st.gt||{};st._w=[];
   const rnd=seeded(seed*7919),load={};st.teachers.forEach(t=>load[t.id]=0);const jobs=[];
   for(const g of st.groups)for(const s of subsFor(st,g)){
@@ -196,9 +196,14 @@ function vSetup(){
     <span class="mono">${hoursOf(t.id)}${capOf(t)?' / '+capOf(t):''} h</span><button class="btn small ghost" data-act="hedit" data-id="${t.id}">Horas</button><button class="btn small ghost${ui.confirm===t.id?' confirm':''}" data-act="delT" data-t="${t.id}" aria-label="Quitar a ${esc(t.name)}">${ui.confirm===t.id?'¿Seguro?':'Quitar'}</button></div>`).join('')}</div>
     <small>Cada maestro crea su propia cuenta desde la pantalla de inicio (sin límite de usuarios).</small></div>
   <!--@e-->${mfaCard()}<!--@e--><div class="card"><h3>Ciclo escolar</h3><div class="seg"><button class="btn${S.ciclo==='par'?'':' on'}" data-act="ciclo" data-v="impar">Agosto: semestres 1, 3, 5</button><button class="btn${S.ciclo==='par'?' on':''}" data-act="ciclo" data-v="par">Febrero: semestres 2, 4, 6</button></div></div>
+  <!--@a--><div class="card"><h3>Disciplinas</h3><small>Agrupa tus asignaturas por disciplina (ej. Lengua y Comunicación, Pensamiento Matemático, Humanidades). Los maestros elegirán su disciplina al crear su cuenta. Marca "Pide especialidad" en las que dependen de la especialidad, como Formación Profesional.</small>
+  <div class="list">${(S.disc||[]).map(d=>`<div class="li"><div>${esc(d.n)} ${d.esp?chip('info','Pide especialidad'):''}</div><button class="btn small ghost${ui.confirm==='d:'+d.id?' confirm':''}" data-act="delD" data-id="${d.id}">${ui.confirm==='d:'+d.id?'¿Seguro?':'Quitar'}</button></div>`).join('')}</div>
+  <div class="row"><input type="text" id="dn" placeholder="Nueva disciplina (ej. Humanidades)" style="flex:1"><label><input type="checkbox" id="de"> Pide especialidad</label><button class="btn" data-act="addD">+ Agregar disciplina</button></div></div>
   <!--@a--><div class="card"><h3>Asignaturas por semestre</h3><small>Escribe la asignatura y elige en qué semestre se imparte (ej. Inglés III en 3°). Los grupos de ese semestre la toman solos; después puedes quitar o agregar por grupo con ✏️.</small>
-  ${[1,2,3,4,5,6].map(n=>{const L=S.catalog.filter(x=>x.sem===n);return L.length?`<div class="stack"><b>${n}° semestre</b><div class="list">${L.map(x=>`<div class="li"><div>${esc(x.n)} <small>${x.h} h</small></div><button class="btn small ghost" data-act="cdel" data-id="${x.id}">Quitar</button></div>`).join('')}</div></div>`:''}).join('')}
-  <div class="row"><select id="cs2" class="f" style="width:90px">${[1,2,3,4,5,6].map(n=>`<option value="${n}">${n}°</option>`).join('')}</select><input type="text" id="cn" placeholder="Nombre de la asignatura" style="flex:1"><label>Horas por semana <input type="number" id="cx" value="3" min="1" max="10"></label><button class="btn" data-act="cadd">+ Agregar asignatura</button></div></div>
+  ${[1,2,3,4,5,6].map(n=>{const L=S.catalog.filter(x=>x.sem===n);return L.length?`<div class="stack"><b>${n}° semestre</b><div class="list">${L.map(x=>`<div class="li"><div>${esc(x.n)} <small>${x.h} h${x.disc?' · '+esc(((S.disc||[]).find(d=>d.id===x.disc)||{}).n||''):''}${x.sp?' · '+esc(specName(x.sp)):''}</small></div><button class="btn small ghost" data-act="cdel" data-id="${x.id}">Quitar</button></div>`).join('')}</div></div>`:''}).join('')}
+  <div class="row"><select id="cs2" class="f" style="width:90px">${[1,2,3,4,5,6].map(n=>`<option value="${n}">${n}°</option>`).join('')}</select><input type="text" id="cn" placeholder="Nombre de la asignatura" style="flex:1"><label>Horas por semana <input type="number" id="cx" value="3" min="1" max="10"></label></div>
+  <div class="row"><select id="cd" class="f" style="flex:1" aria-label="Disciplina"><option value="">Sin disciplina</option>${(S.disc||[]).map(d=>`<option value="${d.id}">${esc(d.n)}</option>`).join('')}</select><span id="cpw" hidden style="flex:1"><select id="cp" class="f" aria-label="Especialidad"><option value="">Elige la especialidad</option>${S.specs.map(x=>`<option value="${x.id}">${esc(x.n)}</option>`).join('')}</select></span></div>
+  <button class="btn" data-act="cadd">+ Agregar asignatura</button></div>
   <!--@a--><div class="card"><h3>Especialidades y submódulos</h3><small>Solo Dirección puede agregarlos o quitarlos.</small>
   ${S.specs.map(x=>`<div class="stack"><div class="row"><b>${esc(x.n)}</b><button class="btn small ghost" data-act="delE" data-id="${x.id}">Quitar</button></div><div class="list">${S.sm.filter(m=>m.spec===x.id).sort((a,b)=>a.sem-b.sem).map(m=>`<div class="li"><div>${m.sem}° · ${esc(m.n)} <small>${m.h} h</small></div><button class="btn small ghost" data-act="delM" data-id="${m.id}">Quitar</button></div>`).join('')}</div></div>`).join('')}
   <div class="row"><input type="text" id="en" placeholder="Nueva especialidad (ej. Programación)" style="flex:1"><button class="btn" data-act="addE">+ Crear especialidad</button></div>
@@ -255,7 +260,7 @@ function boot(){
   document.addEventListener('click',ev=>{
     const tb=ev.target.closest('[data-tab]');if(tb){ui.tab=tb.dataset.tab;render();window.scrollTo(0,0);return}
     const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
-    if(a!=='delT'&&a!=='delG')ui.confirm=null;
+    if(a!=='delT'&&a!=='delG'&&a!=='delD')ui.confirm=null;
     if(a==='prev'){if(!S.real)step(-1)}else if(a==='next'){if(!S.real)step(1)}
     else if(a==='real'){S.real=!S.real;tick(true)}
     else if(a==='set')S.status[S.clock.d+'|'+S.clock.p+'|'+b.dataset.t]=b.dataset.v;
@@ -459,7 +464,7 @@ function cellEditor(){
   <div class="field"><label for="ct">Maestro</label><select id="ct" class="f">${opts.length?opts.map(t=>`<option value="${t.id}"${e&&e.t===t.id?' selected':''}>${esc(t.name)}</option>`).join(''):'<option value="">Nadie imparte esta materia en este turno</option>'}</select></div>
   <div class="row"><button class="btn primary" data-act="saveC">Guardar cambio</button>${e?'<button class="btn" data-act="clrC">Dejar libre</button>':''}<button class="btn ghost" data-act="noC">Cerrar</button></div></div>`;
 }
-document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='cs'){ui.csel=t.value;render()}else if(t.id==='gtu'){await sb.from('groups').update({tutor_id:t.value||null}).eq('school_id',S.prof.school_id).eq('nombre',ui.gedit);await load()}});
+document.addEventListener('change',async ev=>{const t=ev.target;if(t.id==='cd'){const d=(S.disc||[]).find(x=>x.id===t.value),w=$('#cpw');if(w)w.hidden=!(d&&d.esp)}else if(t.id==='cs'){ui.csel=t.value;render()}else if(t.id==='gtu'){await sb.from('groups').update({tutor_id:t.value||null}).eq('school_id',S.prof.school_id).eq('nombre',ui.gedit);await load()}});
 function printSheets(list){
   const y=new Date().getFullYear(),per=(CFG.periodo||(S.ciclo==='par'?'Febrero '+y+' - Julio '+y:'Agosto '+y+' - Enero '+(y+1))).toUpperCase();
   const sem=['','PRIMERO','SEGUNDO','TERCERO','CUARTO','QUINTO','SEXTO'];
@@ -499,9 +504,9 @@ const _vl=vLogin;
 vLogin=function(){return ui.mfaLogin?MFAFORM():ui.rec?`<div class="card hero login"><div class="logo"><b>Nueva contraseña</b></div>${ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:''}<div class="field"><label for="np">Nueva contraseña (8 o más caracteres, con letras y números)</label><input type="password" id="np" autocomplete="new-password"></div><button class="btn primary" data-act="setpw">Guardar contraseña</button></div>`:_vl()};
 async function load(){
   const adm=S.prof&&S.prof.rol==='admin';
-  const [t,g,s,st,al,sp,sm,cat,gs]=await Promise.all([sb.from('teachers').select('*'),sb.from('groups').select('*'),sb.from('schedule').select('*'),sb.from('status').select('*'),adm?sb.from('access_requests').select('*').order('created_at'):null,sb.from('specialties').select('*'),sb.from('submodules').select('*'),sb.from('semester_subjects').select('*'),sb.from('group_subjects').select('*')]);
+  const [t,g,s,st,al,sp,sm,cat,gs,dis]=await Promise.all([sb.from('teachers').select('*'),sb.from('groups').select('*'),sb.from('schedule').select('*'),sb.from('status').select('*'),adm?sb.from('access_requests').select('*').order('created_at'):null,sb.from('specialties').select('*'),sb.from('submodules').select('*'),sb.from('semester_subjects').select('*'),sb.from('group_subjects').select('*'),sb.from('disciplines').select('*').order('nombre')]);
   S.teachers=(t.data||[]).filter(x=>x.rol!=='admin').map(x=>({id:x.id,name:x.nombre,subjects:x.materias||[],turno:x.turno,prefs:x.prefs||[],nomb:x.nombramiento,base:x.horas_base,maxf:x.max_frente,exs:x.extra_solicitadas||0,exa:x.extra_autorizadas||0}));
-  S.users=S.teachers;S.admins=(t.data||[]).filter(x=>x.rol==='admin').map(x=>({id:x.id,name:x.nombre,uid:x.user_id}));S.gt={};S.gsem={};S.gspec={};S.gtutor={};(g.data||[]).forEach(x=>{S.gt[x.nombre]=x.turno;S.gsem[x.nombre]=x.semestre;S.gspec[x.nombre]=x.specialty_id;S.gtutor[x.nombre]=x.tutor_id});S.specs=(sp&&sp.data||[]).map(x=>({id:x.id,n:x.nombre}));S.sm=(sm&&sm.data||[]).map(x=>({id:x.id,spec:x.specialty_id,sem:x.semestre,n:x.nombre,h:x.horas}));S.catalog=(cat&&cat.data||[]).map(x=>({id:x.id,sem:x.semestre,n:x.nombre,h:x.horas}));S.gsub={};(gs&&gs.data||[]).forEach(x=>(S.gsub[x.grupo]=S.gsub[x.grupo]||[]).push({id:x.id,n:x.nombre,h:x.horas}));S.groups=Object.keys(S.gt).sort();S.requests=al&&al.data||[];S.allowed=[];
+  S.users=S.teachers;S.admins=(t.data||[]).filter(x=>x.rol==='admin').map(x=>({id:x.id,name:x.nombre,uid:x.user_id}));S.gt={};S.gsem={};S.gspec={};S.gtutor={};(g.data||[]).forEach(x=>{S.gt[x.nombre]=x.turno;S.gsem[x.nombre]=x.semestre;S.gspec[x.nombre]=x.specialty_id;S.gtutor[x.nombre]=x.tutor_id});S.specs=(sp&&sp.data||[]).map(x=>({id:x.id,n:x.nombre}));S.sm=(sm&&sm.data||[]).map(x=>({id:x.id,spec:x.specialty_id,sem:x.semestre,n:x.nombre,h:x.horas}));S.catalog=(cat&&cat.data||[]).map(x=>({id:x.id,sem:x.semestre,n:x.nombre,h:x.horas,disc:x.discipline_id,sp:x.specialty_id}));S.disc=(dis&&dis.data||[]).map(x=>({id:x.id,n:x.nombre,esp:!!x.usa_especialidad}));S.gsub={};(gs&&gs.data||[]).forEach(x=>(S.gsub[x.grupo]=S.gsub[x.grupo]||[]).push({id:x.id,n:x.nombre,h:x.horas}));S.groups=Object.keys(S.gt).sort();S.requests=al&&al.data||[];S.allowed=[];
   S.schedule=(s.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,d:x.dia,p:x.hora}));
   S.status={};(st.data||[]).forEach(x=>S.status[x.dia+'|'+x.hora+'|'+x.teacher_id]=x.estado);
   if(!S.teachers.some(x=>x.id===S.me))S.me=S.teachers[0]?S.teachers[0].id:'';
@@ -538,10 +543,10 @@ async function afterAuth(cct){if(ui.rec||location.hash.includes('type=recovery')
   try{const {data:fl}=await sb.auth.mfa.listFactors();S.mfa=((fl&&fl.totp)||[]).filter(f=>f.status==='verified')}catch(e){S.mfa=[]}
   ui.msg=null;ui.tab='me';seen=new Set();subscribe();await load();
 }
-const DBACTS=['login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx'];
+const DBACTS=['addD','delD','login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx'];
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!DBACTS.includes(a))return;
-  ev.stopPropagation();if(a!=='delT'&&a!=='delG'&&a!=='advance')ui.confirm=null;
+  ev.stopPropagation();if(a!=='delT'&&a!=='delG'&&a!=='advance'&&a!=='delD')ui.confirm=null;
   try{
     if(a==='login'){
       const cct=$('#lc').value.trim().toUpperCase(),email=$('#lu').value.trim(),pw=$('#lp').value,errs=[];
@@ -607,6 +612,11 @@ document.addEventListener('click',async ev=>{
     }else if(a==='delA'){await sb.from('allowed_teachers').delete().eq('id',b.dataset.id);await load()
     }else if(a==='ciclo'){S.ciclo=b.dataset.v;await sb.from('schools').update({ciclo:S.ciclo}).eq('id',S.prof.school_id);render()
     }else if(a==='addE'){const v=$('#en').value.trim();if(!v){fieldErrors([['en','Escribe el nombre de la especialidad, por ejemplo Programación.']]);return}if(v){const r=await sb.from('specialties').insert({school_id:S.prof.school_id,nombre:v});if(r.error)ui.msg={ok:0,t:r.error.message};await load()}
+    }else if(a==='addD'){const v=$('#dn').value.trim();if(!v){fieldErrors([['dn','Escribe el nombre de la disciplina, por ejemplo Humanidades.']]);return}
+      const r=await sb.from('disciplines').insert({school_id:S.prof.school_id,nombre:v,usa_especialidad:$('#de').checked});
+      if(r.error)toast(/duplicate|unique/i.test(r.error.message)?'Esa disciplina ya existe.':r.error.message);await load()
+    }else if(a==='delD'){const k='d:'+b.dataset.id;if(ui.confirm!==k){ui.confirm=k;render();return}
+      ui.confirm=null;await sb.from('disciplines').delete().eq('id',b.dataset.id);toast('Disciplina quitada. Sus asignaturas y maestros quedan sin disciplina.');await load()
     }else if(a==='delE'){await sb.from('specialties').delete().eq('id',b.dataset.id);await load()
     }else if(a==='delM'){await sb.from('submodules').delete().eq('id',b.dataset.id);await load()
     }else if(a==='addM'){const n=$('#mn').value.trim(),sp=$('#me2').value;if(!sp){toast('Primero crea una especialidad.');return}if(!n){fieldErrors([['mn','Escribe el nombre del submódulo.']]);return}if(n&&sp){await sb.from('submodules').insert({school_id:S.prof.school_id,specialty_id:sp,semestre:+$('#ms').value,nombre:n,horas:+$('#mh').value||4});await load()}
@@ -650,7 +660,7 @@ document.addEventListener('click',async ev=>{
     }else if(a==='gsdel'){await sb.from('group_subjects').delete().eq('id',b.dataset.id);await load()
     }else if(a==='grst'){await sb.from('group_subjects').delete().eq('grupo',ui.gedit);await load()
     }else if(a==='cadd'){const n=$('#cn').value.trim();
-      if(!n){fieldErrors([['cn','Escribe el nombre de la asignatura, por ejemplo Inglés III.']]);return}if(n){const r=await sb.from('semester_subjects').insert({school_id:S.prof.school_id,semestre:+$('#cs2').value,nombre:n,horas:+$('#cx').value||3});if(r.error)toast(r.error.message);await load()}
+      if(!n){fieldErrors([['cn','Escribe el nombre de la asignatura, por ejemplo Inglés III.']]);return}if(n){const did=$('#cd').value||null,dd=(S.disc||[]).find(x=>x.id===did),sp=dd&&dd.esp?($('#cp').value||null):null;if(dd&&dd.esp&&!sp){fieldErrors([['cp',S.specs.length?'Esta disciplina pide especialidad: elige a cuál va dirigida.':'Primero crea una especialidad (más abajo en esta pantalla).']]);return}const r=await sb.from('semester_subjects').insert({school_id:S.prof.school_id,semestre:+$('#cs2').value,nombre:n,horas:+$('#cx').value||3,discipline_id:did,specialty_id:sp});if(r.error)toast(r.error.message);await load()}
     }else if(a==='cdel'){await sb.from('semester_subjects').delete().eq('id',b.dataset.id);await load()
     }else if(a==='savePg'){const r=await sb.rpc('set_my_prefs',{p_prefs:[...document.querySelectorAll('.pg:checked')].map(x=>x.value)});toast(r.error?r.error.message:'Listo, tus grupos se tomarán en cuenta al generar el horario.');await load()
     }else if(a==='saveTu'){const r=await sb.rpc('set_my_tutor',{p_group:$('#tu').value||null});toast(r.error?r.error.message:'Tutoría guardada.');await load()
