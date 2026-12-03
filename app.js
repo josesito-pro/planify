@@ -16,26 +16,29 @@ const nombLabel=t=>({medio:'Medio tiempo · 20 h',tres:'Tres cuartos de tiempo �
 const baseFor=(st,g)=>{const cat=(st.catalog||[]).filter(x=>x.sem===(st.gsem||{})[g]&&(!x.sp||x.sp===(st.gspec||{})[g]));return [...(cat.length?cat.map(x=>({n:x.n,h:x.h})):st.subjects),...(st.sm||[]).filter(x=>x.spec&&x.spec===(st.gspec||{})[g]&&x.sem===(st.gsem||{})[g]).map(x=>({n:x.n,h:x.h}))]};
 const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>({n:x.n,h:x.h})):baseFor(st,g);if((st.gtutor||{})[g]&&!L.some(x=>x.n==='Tutoría'))L.push({n:'Tutoría',h:1});return L};function gen1(st,seed){const GT=st.gt||{};st._w=[];
   const rnd=seeded(seed*7919),load={};st.teachers.forEach(t=>load[t.id]=0);const jobs=[];
-  const auto=[];st._miss={};
+  const auto=[];st._miss={};const admG={},admOk=(t,g)=>!t.adm||!admG[t.id]||admG[t.id]===g,admSet=(id,g)=>{const t=st.teachers.find(x=>x.id===id);if(t&&t.adm&&!admG[id])admG[id]=g};
   for(const g of st.groups)for(const s of subsFor(st,g)){
     if(!(s.h>0))continue;
-    if(s.n==='Tutoría'){const tt=(st.gtutor||{})[g];if(!tt||!(tt in load))continue;load[tt]+=s.h;jobs.push({g,s:s.n,t:tt,h:s.h});continue}
+    if(s.n==='Tutoría'){const tt=(st.gtutor||{})[g];if(!tt||!(tt in load))continue;admSet(tt,g);load[tt]+=s.h;jobs.push({g,s:s.n,t:tt,h:s.h});continue}
     const a=st._am&&st._am[g+'|'+s.n];
-    if(a&&a.t in load){load[a.t]+=s.h;jobs.push({g,s:s.n,t:a.t,h:s.h});continue}
+    if(a&&a.t in load){admSet(a.t,g);load[a.t]+=s.h;jobs.push({g,s:s.n,t:a.t,h:s.h});continue}
     auto.push({g,n:s.n,h:s.h});
   }
   auto.sort((a,b)=>((st._esp&&st._esp(b.g,b.n))?1:0)-((st._esp&&st._esp(a.g,a.n))?1:0)||b.h-a.h||rnd()-.5);
+  const need={};for(const x of auto){const e0=st._elig?st._elig(x.g,x.n):null;if(e0&&e0.length&&!e0.some(t=>!t.adm))need[x.g]=e0.filter(t=>t.adm)}
+  for(const g of Object.keys(need)){const c=need[g].filter(t=>!admG[t.id]||admG[t.id]===g).sort((a,b)=>load[a.id]-load[b.id])[0];if(c)admSet(c.id,g)}
   for(const x of auto){
     const g=x.g,sn=x.n,h=x.h;
     let el=st._elig?st._elig(g,sn):null;
-    if(!el||!el.length)el=st.teachers.filter(t=>(t.subjects||[]).includes(sn)&&(!GT[g]||!t.turno||t.turno==='Ambos'||t.turno===GT[g]));
+    if(el)el=el.filter(t=>admOk(t,g));
+    if(!el||!el.length)el=st.teachers.filter(t=>(t.subjects||[]).includes(sn)&&(!GT[g]||!t.turno||t.turno==='Ambos'||t.turno===GT[g])&&admOk(t,g));
     if(!el.length){(st._miss[sn]=st._miss[sn]||[]).push(g);continue}
     const cp=t=>capOf(t)||40,ok=el.filter(t=>!capOf(t)||load[t.id]+h<=capOf(t));
     if(!ok.length)st._w.push(g+' · '+sn);
     let pool=ok.length?ok:el;const so=pool.filter(t=>st._solo?st._solo(t,g,sn):true);if(so.length)pool=so;
     pool.sort((a,b)=>load[a.id]/cp(a)-load[b.id]/cp(b)||rnd()-.5);
     const mn=load[pool[0].id]/cp(pool[0]),pf=pool.find(t=>(t.prefs||[]).includes(g)&&load[t.id]/cp(t)<=mn+.12),ch=pf||pool[0];
-    load[ch.id]+=h;jobs.push({g,s:sn,t:ch.id,h});
+    admSet(ch.id,g);load[ch.id]+=h;jobs.push({g,s:sn,t:ch.id,h});
   }
   st.teachers.forEach(t=>{if(capOf(t)&&load[t.id]>capOf(t))st._w.push(t.name+' rebasa su tope')});
   jobs.sort((a,b)=>load[b.t]-load[a.t]||rnd()-.5);
@@ -115,44 +118,50 @@ const logoImg=()=>S.logo?`<img src="${S.logo}" alt="Logo de ${esc(S.school)}">`:
 
 function vTop(){
   const u=U();
-  return `<div class="brand">${logoImg()}<div><b>Planify</b><br><span>${esc(S.school||'')}</span></div></div>
+  return `<div class="brand"><img class="mark" src="planify-icon.png" alt=""><div><b>Planify</b><br><span>${esc(S.school||'')}</span></div></div>
   <div class="row">${u?`<small>${esc(u.name)}</small><button class="btn small ghost" data-act="logout">Salir</button>`:''}</div>`;
 }
+function discHTML(){
+  const dM=regDisc.filter(d=>!d.usa_especialidad),dE=regDisc.filter(d=>d.usa_especialidad);
+  if(!regDisc.length)return '<small class="need">Escribe la clave del plantel en el paso 1 y aquí aparecerán las opciones de tu escuela.</small>';
+  const max=Math.min(6,dM.length),n=Math.min(+ui.regCnt||0,max),vals=ui.regVals||[];
+  const cnt=dM.length?`<div class="field"><label for="rcnt">¿Cuántas disciplinas de materias das?</label><select id="rcnt" class="f"><option value="0"${n===0?' selected':''}>Ninguna, no doy materias</option>${Array.from({length:max},(_,i)=>i+1).map(k=>`<option value="${k}"${n===k?' selected':''}>${k}</option>`).join('')}</select><small>Cuenta solo materias. La especialidad se elige abajo.</small></div>`:'<small>Tu escuela aún no creó disciplinas de materias.</small>';
+  const sels=Array.from({length:n},(_,i)=>`<div class="field"><label for="rd${i+1}">Disciplina ${i+1} de ${n}</label><select id="rd${i+1}" class="f rdsel" data-i="${i}"><option value="">Elige una</option>${dM.map(d=>`<option value="${d.id}"${vals[i]===d.id?' selected':''}>${esc(d.nombre)}</option>`).join('')}</select></div>`).join('');
+  const esp=dE.length?`<div class="field"><label for="re">Tu <b class="k">especialidad</b> (módulos)</label><select id="re" class="f"><option value="">No doy especialidad, o elige una</option>${dE.map(d=>`<option value="${d.id}"${ui.regEsp===d.id?' selected':''}>${esc(d.nombre)}</option>`).join('')}</select></div>`:'<small>Tu escuela aún no creó especialidades.</small>';
+  return cnt+sels+esp}
 function vLogin(){
   const m=ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:'';
-  const dM=regDisc.filter(d=>!d.usa_especialidad),dE=regDisc.filter(d=>d.usa_especialidad);
-  const hint=regDisc.length?'':'Escribe la clave del plantel en el paso 1 y aquí aparecerán las opciones.';
-  if(ui.reg)return `<div class="card hero login"><div class="logo">${logoImg()}<b>Crear mi cuenta</b><small>Son 4 pasos sencillos. Al final Dirección aprobará tu acceso.</small></div>${m}
+  const logo='<img class="biglogo" src="planify-logo.png" alt="Planify">';
+  const adm=((ui.form||{}).rtipo==='administrativo');
+  if(ui.reg)return `<div class="card hero login"><div class="logo">${logo}<b>Crear mi cuenta</b><small>Son 4 pasos sencillos. Al final Dirección aprobará tu acceso.</small></div>${m}
     <div class="stepbox"><h4><span class="num">1</span> Tu plantel</h4>
-    <div class="field"><label for="rc">Clave del plantel (CCT)</label><input type="text" id="rc" autocapitalize="characters" placeholder="Ejemplo: 28DCT0436Y"><small>Te la da Dirección. Al escribirla, abajo aparecen las disciplinas de tu escuela.</small><div id="rcs" class="rcs" aria-live="polite">${regDisc.length?'✅ Plantel encontrado: '+regDisc.length+' disciplina(s) disponibles.':''}</div></div></div>
+    <div class="field"><label for="rc">Clave del plantel (CCT)</label><input type="text" id="rc" autocapitalize="characters" autocomplete="off"><small>Te la da Dirección. Al escribirla aparecen las disciplinas de tu escuela.</small><div id="rcs" class="rcs" aria-live="polite">${ui.pub&&ui.pub.nombre?'Plantel encontrado: '+esc(ui.pub.nombre):''}</div></div></div>
     <div class="stepbox"><h4><span class="num">2</span> Tus datos</h4>
     <div class="field"><label for="rn">Nombre y apellido</label><input type="text" id="rn" autocomplete="name"></div>
-    <div class="field"><label for="rt">¿En qué turno das clase?</label><select id="rt" class="f"><option>Matutino</option><option>Vespertino</option><option>Ambos</option></select></div></div>
-    <div class="stepbox"><h4><span class="num">3</span> Lo que enseñas</h4><small class="need">Es <b>obligatorio</b> elegir al menos una: <b>materias</b> o <b>especialidad</b>. Puedes elegir las dos.</small>
-    <div class="field"><label for="rd">📚 Disciplina de tus <b class="k">materias</b></label><select id="rd" class="f"><option value="">${dM.length?'No doy materias, o elige una':'—'}</option>${dM.map(d=>`<option value="${d.id}">${esc(d.nombre)}</option>`).join('')}</select><small id="rdh">${dM.length||!regDisc.length?hint:'Tu escuela aún no creó disciplinas de materias.'}</small></div>
-    <div class="field"><label for="re">🛠️ Tu <b class="k">especialidad</b> (módulos)</label><select id="re" class="f"><option value="">${dE.length?'No doy especialidad, o elige una':'—'}</option>${dE.map(d=>`<option value="${d.id}">${esc(d.nombre)}</option>`).join('')}</select><small id="reh">${dE.length||!regDisc.length?hint:'Tu escuela aún no creó especialidades.'}</small></div>
-    <small>Si das más disciplinas, Dirección las agrega después en tu perfil. Dirección también te asigna tus materias, módulos y grupos.</small></div>
+    <div class="field"><label for="rtipo">¿Qué eres en la escuela?</label><select id="rtipo" class="f"><option value="docente">Docente</option><option value="administrativo"${adm?' selected':''}>Docente administrativo</option></select><small id="rtn">${adm?'Un docente administrativo solo puede tener un grupo durante todo el semestre, de cualquier turno.':'Un docente puede tener varios grupos.'}</small></div>
+    <div class="field"><label for="rt">¿En qué turno das clase?</label><select id="rt" class="f"${adm?' disabled':''}><option>Matutino</option><option>Vespertino</option><option${adm?' selected':''}>Ambos</option></select></div></div>
+    <div class="stepbox"><h4><span class="num">3</span> Lo que enseñas</h4><small class="need">Es <b>obligatorio</b> elegir al menos una: <b>materias</b> o <b>especialidad</b>. Puedes elegir las dos.</small><div id="discbox">${discHTML()}</div></div>
     <div class="stepbox"><h4><span class="num">4</span> Tu acceso</h4>
     <div class="field"><label for="ru">Correo institucional</label><input type="text" id="ru" autocapitalize="none" autocomplete="email" inputmode="email"></div>
     <div class="field"><label for="rp">Crea una contraseña</label><input type="password" id="rp" autocomplete="new-password"><small>Tu contraseña debe tener:</small>${pwList('pwl-rp','')}</div></div>
     <small>Tu <b class="k">tope de horas</b> (20, 30 o 40 h según tu nombramiento, normativa DGETI) lo fija Dirección.</small>
-    <button class="btn primary big" data-act="reg">Enviar mi solicitud →</button><button class="btn ghost" data-act="toreg">Ya tengo cuenta, iniciar sesión</button></div>`;
-  return `<div class="card hero login"><div class="logo">${logoImg()}<b>Planify</b><small>Bienvenido. Escribe tus datos para entrar.</small></div>${m}
-    <div class="field"><label for="lc">1. Clave del plantel (CCT)</label><input type="text" id="lc" autocapitalize="characters" placeholder="Ejemplo: 28DCT0436Y"></div><div class="field"><label for="lu">2. Tu correo</label><input type="text" id="lu" autocapitalize="none" autocomplete="email" inputmode="email"></div>
+    <button class="btn primary big" data-act="reg">Enviar mi solicitud</button><button class="btn ghost" data-act="toreg">Ya tengo cuenta, iniciar sesión</button></div>`;
+  return `<div class="card hero login"><div class="logo">${logo}<small>Bienvenido. Escribe tus datos para entrar.</small></div>${m}
+    <div class="field"><label for="lc">1. Clave del plantel (CCT)</label><input type="text" id="lc" autocapitalize="characters" autocomplete="off"></div>
+    <div class="field"><label for="lu">2. Tu correo</label><input type="text" id="lu" autocapitalize="none" autocomplete="email" inputmode="email"></div>
     <div class="field"><label for="lp">3. Tu contraseña</label><input type="password" id="lp" autocomplete="current-password"></div>
-    <button class="btn primary big" data-act="login">Entrar →</button><div class="or">o</div><button class="btn" data-act="toreg">🆕 Soy nuevo: pedir mi acceso</button><button class="btn ghost" data-act="forgot">🔑 Olvidé mi contraseña</button>
-    </div>`;
+    <button class="btn primary big" data-act="login">Entrar</button><div class="or">o</div><button class="btn" data-act="toreg">Soy nuevo: pedir mi acceso</button><button class="btn ghost" data-act="forgot">Olvidé mi contraseña</button></div>`;
 }
 function vClock(){
   const {d,p}=S.clock;
   return `<div class="clock"><div class="clock-main">
-    <div class="clock-now"><span class="mono">${DAYS[d]} ${TIMES[p]}</span><small>${p%PER+1}ª hora · ${turnoP(p)} · hora local (Nuevo León)</small></div></div>
+    <div class="clock-now"><span class="mono">${DAYS[d]} ${TIMES[p]}</span><small>${p%PER+1}ª hora · ${turnoP(p)} · hora local</small></div></div>
     ${ui.off?'<div class="off">Fuera de horario de clases. Se muestra la última hora.</div>':''}</div>`;
 }
 function vAlert(){
   const t=meId(),mine=offers().filter(o=>o.t===t);if(!mine.length)return '';
   const o=mine[0];
-  return `<div class="card alert" role="alert"><div class="row"><h3>🔔 Alerta de cobertura${mine.length>1?' ('+mine.length+')':''}</h3>${chip('bad','Urgente')}</div>
+  return `<div class="card alert" role="alert"><div class="row"><h3>Alerta de cobertura${mine.length>1?' ('+mine.length+')':''}</h3>${chip('bad','Urgente')}</div>
     <div><b>${esc(o.g)} se quedó sin maestro ahora</b><br><small>¿Adelantar tu clase de ${esc(o.e.s)} (${DAYS[o.e.d]} ${TIMES[o.e.p]}) a esta hora? Tu hora original quedará libre.</small></div>
     <div class="row"><button class="btn primary" data-act="acc" data-key="${esc(o.key)}">Adelantar clase</button><button class="btn" data-act="dec" data-key="${esc(o.key)}">No puedo</button></div></div>`;
 }
@@ -206,7 +215,7 @@ function vTable(){
     <div class="field" style="flex:2;min-width:160px"><label for="sel">Elegir</label><select id="sel" class="f">${opts.map(o=>`<option value="${esc(o[0])}"${o[0]===ui.sel?' selected':''}>${esc(o[1])}</option>`).join('')}</select></div></div>
     <div class="dayseg">${DAYS.map((x,i)=>`<button class="btn${(ui.day!=null?ui.day:S.clock.d)===i?' on':''}" data-act="tday" data-v="${i}">${x}</button>`).join('')}</div><div class="scroll"><table class="dv${ui.day!=null?ui.day:S.clock.d}"><thead><tr><th>Hora</th>${DAYS.map((x,i)=>`<th data-d="${i}">${x}</th>`).join('')}</tr></thead><tbody>
     ${visTable().map(p=>[TIMES[p],p]).map(([tm,p])=>`<tr><th class="mono">${tm}</th>${DAYS.map((_,d)=>cell(d,p)).join('')}</tr>`+(isRecAfter(p)?`<tr><th class="mono">Receso</th><td colspan="5"><span>${RC(p)}</span></td></tr>`:'')).join('')}</tbody></table></div>
-    <small>La celda resaltada es la hora actual. Un punto significa hora libre.</small>${ui.kind==='g'&&S.groups.length?`<div class="row"><button class="btn small" data-act="pdf1">Imprimir horario del salón (PDF)</button>${isAdmin()?`<button class="btn small" data-act="gedit" data-g="${esc(ui.sel)}">✏️ Materias y tutor del grupo</button><button class="btn small" data-act="pdfall">Imprimir horarios de todos los grupos</button>`:''}</div>`:''}</div>${cellEditor()}`;
+    <small>La celda resaltada es la hora actual. Un punto significa hora libre.</small>${ui.kind==='g'&&S.groups.length?`<div class="row"><button class="btn small" data-act="pdf1">Imprimir horario del salón (PDF)</button>${isAdmin()?`<button class="btn small" data-act="gedit" data-g="${esc(ui.sel)}">Materias y tutor del grupo</button><button class="btn small" data-act="pdfall">Imprimir horarios de todos los grupos</button>`:''}</div>`:''}</div>${cellEditor()}`;
 }
 function vSetup(){
   const hs=S.teachers.map(t=>hoursOf(t.id)),mx=Math.max(1,...hs);
@@ -223,8 +232,8 @@ function vSetup(){
   <div class="field"><label for="hp">Periodo en el encabezado del PDF · ciclo de <b class="k">${S.ciclo==='par'?'febrero':'agosto'}</b> (opcional)</label><input type="text" id="hp" value="${esc(perSaved())}" placeholder="${esc(perAuto())}"><small>Si lo dejas vacío se usa el de arriba. Pulsa <b class="k">Guardar jornada</b> para aplicarlo. Cada ciclo guarda su propio periodo.</small></div>
   <button class="btn primary" data-act="saveH">Guardar jornada y receso</button><small>Después de guardar, toca "Generar horario equitativo".</small></div>
   <!--@p-->${hoursEditor()}<!--@p-->${normasCard()}<!--@p--><div class="card"><h3>Maestros (${S.teachers.length}) · cuentas: ${S.users.length}</h3><div class="list">${S.teachers.map(t=>`
-    <div class="li"><div style="flex:1"><b>${esc(t.name)}</b> ${discChips(t)}${!tIds(t).length?'<small>Sin materias ni especialidad</small>':''}<br><small>${esc(nombLabel(t))}</small>${t.exs>t.exa?' '+chip('warn','Pide +'+t.exs+' h')+' <button class="btn small" data-act="hok" data-id="'+t.id+'" data-n="'+t.exs+'">Autorizar</button>':''}<div class="bar"><i style="width:${hoursOf(t.id)/mx*100}%"></i></div></div>
-    <span class="mono">${hoursOf(t.id)}${capOf(t)?' / '+capOf(t):''} h</span><button class="btn small ghost" data-act="hedit" data-id="${t.id}">Editar</button><button class="btn small ghost${ui.confirm===t.id?' confirm':''}" data-act="delT" data-t="${t.id}" aria-label="Quitar a ${esc(t.name)}">${ui.confirm===t.id?'¿Seguro?':'Quitar'}</button></div>`).join('')}</div>
+    <div class="li" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${esc(t.name)}</b><div class="chips">${discChips(t)}${!tIds(t).length?'<small>Sin materias ni especialidad</small>':''}</div><small>${esc(nombLabel(t))}</small>${t.exs>t.exa?' '+chip('warn','Pide +'+t.exs+' h')+' <button class="btn small" data-act="hok" data-id="'+t.id+'" data-n="'+t.exs+'">Autorizar</button>':''}<div class="bar"><i style="width:${hoursOf(t.id)/mx*100}%"></i></div></div>
+    <div class="row" style="width:100%"><span class="mono">${hoursOf(t.id)}${capOf(t)?' / '+capOf(t):''} h</span><div class="row"><button class="btn small ghost" data-act="hedit" data-id="${t.id}">Editar</button><button class="btn small ghost${ui.confirm===t.id?' confirm':''}" data-act="delT" data-t="${t.id}" aria-label="Quitar a ${esc(t.name)}">${ui.confirm===t.id?'¿Seguro?':'Quitar'}</button></div></div></div>`).join('')}</div>
     <small>Cada maestro crea su propia cuenta desde la pantalla de inicio (sin límite de usuarios).</small></div>
   <!--@e-->${mfaCard()}<!--@e--><div class="card"><h3>Ciclo escolar</h3><div class="seg"><button class="btn${S.ciclo==='par'?'':' on'}" data-act="ciclo" data-v="impar">Agosto: semestres 1, 3, 5</button><button class="btn${S.ciclo==='par'?' on':''}" data-act="ciclo" data-v="par">Febrero: semestres 2, 4, 6</button></div></div>
   <!--@a--><div class="card"><h3>Disciplinas</h3><small>Agrupa tus asignaturas por disciplina (ej. Lengua y Comunicación, Pensamiento Matemático, Humanidades). Los maestros elegirán su disciplina al crear su cuenta. Si una disciplina es de una especialidad (ej. Programación), marca "Es de especialidad": solo tendrá módulos, no asignaturas. Esos módulos se crean más abajo, en Especialidades y módulos, eligiendo la especialidad y su disciplina.</small>
@@ -242,7 +251,7 @@ function vSetup(){
   <div class="field"><label for="mn">Agregar módulo o submódulo (elige la especialidad y su disciplina de especialidad)</label><div class="row"><select id="me2" class="f" style="flex:1">${S.specs.map(x=>`<option value="${x.id}">${esc(x.n)}</option>`).join('')}</select><select id="ms" class="f" style="width:90px">${semOpts()}</select><input type="number" id="mh" value="4" min="1" max="10"></div><select id="md" class="f" aria-label="Disciplina de especialidad"><option value="">Elige la disciplina de especialidad</option>${(S.disc||[]).filter(d=>d.esp).map(d=>`<option value="${d.id}">${esc(d.n)}</option>`).join('')}</select><input type="text" id="mn" placeholder="Nombre del módulo o submódulo"><button class="btn" data-act="addM">+ Agregar submódulo</button></div></div>
   <!--@p--><div class="card"><h3>Administradores (${S.admins.length})</h3><small>Pueden cambiar todo en tu escuela. Para agregar otro, aprueba su solicitud como administrador.</small><div class="list">${S.admins.map(a=>`<div class="li"><div><b>${esc(a.name)}</b>${a.uid===S.sess?' '+chip('info','Tú'):''}</div>${a.uid===S.sess?'':`<button class="btn small ghost${ui.confirm===a.id?' confirm':''}" data-act="delT" data-t="${a.id}">${ui.confirm===a.id?'¿Seguro?':'Quitar'}</button>`}</div>`).join('')}</div></div>
   <!--@p--><div class="card"><h3>Solicitudes de acceso (${S.requests.length})</h3><small>Cuando alguien crea su cuenta con la clave de tu plantel, aparece aquí. Aprueba solo a personas que conozcas: revisa su nombre y su correo.</small>
-  ${S.requests.length?`<div class="list">${S.requests.map(q=>`<div class="li" style="flex-wrap:wrap"><div><b>${esc(q.nombre)}</b><br><small>${esc(q.email)} · ${esc(q.turno)}${q.discipline_id?' · '+esc(discName(q.discipline_id)):''}${q.esp_discipline_id?' · Esp.: '+esc(discName(q.esp_discipline_id)):''}</small></div><div class="row"><button class="btn small primary" data-act="apT" data-id="${q.id}" data-t="${esc(q.turno)}">✓ Aprobar como maestro</button><button class="btn small" data-act="apA" data-id="${q.id}" data-t="${esc(q.turno)}">Aprobar como administrador</button><button class="btn small ghost" data-act="rej" data-id="${q.id}">Rechazar</button></div></div>`).join('')}</div>`:'<small>No hay solicitudes pendientes.</small>'}</div>
+  ${S.requests.length?`<div class="list">${S.requests.map(q=>`<div class="li" style="flex-wrap:wrap"><div><b>${esc(q.nombre)}</b><br><small>${esc(q.email)} · ${q.tipo==='administrativo'?'Docente administrativo (ambos turnos)':esc(q.turno)}${q.discipline_id?' · '+esc(discName(q.discipline_id)):''}${q.esp_discipline_id?' · Esp.: '+esc(discName(q.esp_discipline_id)):''}${(q.disciplinas_extra||[]).length?' · +'+q.disciplinas_extra.length+' disciplina(s) más':''}</small></div><div class="row"><button class="btn small primary" data-act="apT" data-id="${q.id}" data-t="${esc(q.turno)}">✓ Aprobar como maestro</button><button class="btn small" data-act="apA" data-id="${q.id}" data-t="${esc(q.turno)}">Aprobar como administrador</button><button class="btn small ghost" data-act="rej" data-id="${q.id}">Rechazar</button></div></div>`).join('')}</div>`:'<small>No hay solicitudes pendientes.</small>'}</div>
   ${asignarHTML()}
   <!--@g-->${groupEditor()}<!--@g--><div class="card"><h3>Grupos (${S.groups.length})</h3><div class="subs">${S.groups.map(g=>`<span class="chip info">${esc(g)} · ${(S.gt[g]||'M')[0]} · ${S.gsem[g]||1}° ${esc(specName(S.gspec[g]))} <button class="btn small ghost" style="min-height:0;padding:0 4px;border:0" data-act="gedit" data-g="${esc(g)}" aria-label="Materias de ${esc(g)}">✏️</button><button class="btn small ghost${ui.confirm==='g:'+g?' confirm':''}" style="min-height:0;padding:0 4px;border:0" data-act="delG" data-g="${esc(g)}" aria-label="Quitar grupo ${esc(g)}">${ui.confirm==='g:'+g?'¿Seguro?':'×'}</button></span>`).join('')}</div>
     <div class="stack"><b>Nuevo grupo</b>
@@ -276,7 +285,7 @@ function render(){
 let seen=new Set(),toastTimer;
 function notifyNew(){
   const mine=offers().filter(o=>o.t===meId()),fresh=mine.filter(o=>!seen.has(o.key));seen=new Set(mine.map(o=>o.key));
-  if(fresh.length){toast('🔔 '+fresh[0].g+' no tiene maestro. ¿Adelantar tu clase de '+fresh[0].e.s+'?');try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}}
+  if(fresh.length){toast(fresh[0].g+' no tiene maestro. ¿Adelantar tu clase de '+fresh[0].e.s+'?');try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}}
 }
 function toast(t){const el=$('#toast');el.textContent=t;el.hidden=false;clearTimeout(toastTimer);toastTimer=setTimeout(()=>el.hidden=true,4500)}
 function nowLocal(){
@@ -313,7 +322,7 @@ function boot(){
       else if(S.users.some(x=>x.user===un))ui.msg={ok:0,t:'Ese usuario ya existe. Elige otro.'};
       else{const tid='t'+Date.now(),uid='u'+Date.now();S.teachers.push({id:tid,name,subjects:subs});S.users.push({id:uid,name,user:un,pass:pw,role:'teacher',tid});regen();S.sess=uid;ui.reg=false;ui.tab='me';ui.msg=null;seen=new Set()}
     }
-    else if(a==='rmlogo')S.logo='';
+    else if(a==='rmlogo'){S.logo='';S.logoUrl='';if(S.prof&&S.prof.school_id){sb.from('schools').update({logo:null,logo_url:null}).eq('id',S.prof.school_id);sb.storage.from('logos').remove([S.prof.school_id+'/logo.png']);syncMeta()}}
     else if(a==='delT'){if(ui.confirm!==b.dataset.t)ui.confirm=b.dataset.t;else{const id=b.dataset.t;ui.confirm=null;S.teachers=S.teachers.filter(t=>t.id!==id);S.users=S.users.filter(u=>u.tid!==id);if(S.me===id)S.me=S.teachers[0]?S.teachers[0].id:'';if(!U())S.sess=null;regen()}}
     else if(a==='delG'){const k='g:'+b.dataset.g;if(ui.confirm!==k)ui.confirm=k;else{ui.confirm=null;S.groups=S.groups.filter(g=>g!==b.dataset.g);regen()}}
     else if(a==='addG'){const v=$('#ng').value.trim().toUpperCase();if(v&&!S.groups.includes(v)){S.groups.push(v);regen()}}
@@ -326,7 +335,7 @@ function boot(){
     else if(t.id==='kind'){ui.kind=t.value;ui.sel=''}
     else if(t.id==='sel')ui.sel=t.value;
     else if(t.id==='logo'){const f=t.files[0];if(!f)return;const r=new FileReader();
-      r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.logo=c.toDataURL('image/png');save();render();if(S.prof&&S.prof.school_id)sb.from('schools').update({logo:S.logo}).eq('id',S.prof.school_id)};im.src=r.result};r.readAsDataURL(f);return}
+      r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,240/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=im.width*k;c.height=im.height*k;c.getContext('2d').drawImage(im,0,0,c.width,c.height);S.logo=c.toDataURL('image/png');save();render();if(S.prof&&S.prof.school_id){sb.from('schools').update({logo:S.logo}).eq('id',S.prof.school_id);uploadLogo(S.logo)}};im.src=r.result};r.readAsDataURL(f);return}
     else if(t.classList.contains('sh')){S.subjects[+t.dataset.i].h=Math.max(0,Math.min(10,+t.value||0));ui.msg=null}
     else return;
     save();render();
@@ -339,11 +348,11 @@ S.gt={};S.gsem={};S.gspec={};S.gtutor={};S.catalog=[];S.gsub={};S.admins=[];S.sp
 const LOCK={n:0,u:0};
 try{if(window.top!==window.self)window.top.location=window.self.location}catch(e){document.documentElement.innerHTML=''}
 let regDisc=[];
-const PWRULES=[['8 o más caracteres',p=>p.length>=8],['al menos una letra',p=>/[A-Za-z]/.test(p)],['al menos un número',p=>/[0-9]/.test(p)]];
+const PWRULES=[['8 o más caracteres',p=>p.length>=8],['una letra mayúscula (A-Z)',p=>/[A-Z]/.test(p)],['una letra minúscula (a-z)',p=>/[a-z]/.test(p)],['un número (0-9)',p=>/[0-9]/.test(p)],['un carácter especial, por ejemplo ! @ # $ % & * ?',p=>/[!@#$%^&*()_+\-=\[\]{};':"\\|<>?,.\/`~]/.test(p)]];
 const pwMissing=p=>PWRULES.filter(r=>!r[1](p||'')).map(r=>r[0]);
-const pwList=(id,p)=>`<ul class="pwl" id="${id}" aria-live="polite">${PWRULES.map(r=>`<li class="${r[1](p||'')?'okk':''}"><span aria-hidden="true">${r[1](p||'')?'✅':'⬜'}</span> ${r[0]}</li>`).join('')}</ul>`;
+const pwList=(id,p)=>`<ul class="pwl" id="${id}" aria-live="polite">${PWRULES.map(r=>{const ok=r[1](p||'');return `<li class="${ok?'okk':''}"><span class="pk" aria-hidden="true">${ok?'✓':''}</span><span>${r[0]}</span><span class="sr">${ok?' (cumplido)':' (falta)'}</span></li>`}).join('')}</ul>`;
 async function fetchDisc(cct){const c=String(cct||'').trim().toUpperCase();if(c.length<4)return [];try{const r=await sb.rpc('school_disciplines',{p_cct:c});return r.data||[]}catch(e){return []}}
-const AUTHF=['lc','lu','lp','rc','rn','rt','ru','rp','rd','re','np'];
+const AUTHF=['lc','lu','lp','rc','rn','rt','ru','rp','rtipo','np'];
 function fieldErrors(list){
   document.querySelectorAll('.ferr').forEach(e=>e.remove());
   document.querySelectorAll('[aria-invalid]').forEach(e=>{e.removeAttribute('aria-invalid');e.classList.remove('bad')});
@@ -357,20 +366,38 @@ render=function(){
   const sr=document.getElementById('search');if(sr)sr.hidden=!U();
   if(ui.errs){fieldErrors(ui.errs);ui.errs=null}
 };
+function es(m){m=String(m==null?'':m);
+  const R=[[/Invalid login credentials/i,'El correo o la contraseña no coinciden.'],
+  [/Email not confirmed/i,'Aún no confirmas tu correo. Revisa tu bandeja de entrada y la carpeta de Spam.'],
+  [/User already registered|already been registered/i,'Ese correo ya tiene una cuenta. Inicia sesión o usa "Olvidé mi contraseña".'],
+  [/different from the old/i,'La contraseña nueva debe ser distinta a la anterior.'],
+  [/Password should contain|weak_password|known to be weak|weak password/i,'La contraseña no cumple los requisitos: 8 o más caracteres, mayúscula, minúscula, número y un carácter especial.'],
+  [/Password should be at least|at least \d+ characters/i,'La contraseña es muy corta. Usa 8 o más caracteres.'],
+  [/rate limit|too many requests|For security purposes/i,'Se hicieron demasiados intentos. Espera unos minutos y vuelve a probar.'],
+  [/Auth session missing|not authenticated/i,'Tu sesión venció. Abre de nuevo el enlace de tu correo o inicia sesión.'],
+  [/otp_expired|token has expired|expired|invalid.*(token|otp|link)/i,'El enlace o código ya venció o ya se usó. Pide uno nuevo.'],
+  [/permission denied|row-level security|not authorized/i,'No tienes permiso para hacer esto.'],
+  [/violates check constraint/i,'Uno de los valores está fuera del rango permitido. Revísalo.'],
+  [/duplicate key|already exists/i,'Eso ya existe.'],
+  [/violates foreign key/i,'No se puede por su relación con otros datos. Revisa e inténtalo de nuevo.'],
+  [/Failed to fetch|NetworkError|Load failed/i,'No hay conexión con el servidor. Revisa tu internet.'],
+  [/JWT/i,'Tu sesión venció. Inicia sesión de nuevo.']];
+  for(const [re,t] of R)if(re.test(m))return t;return m}
 function friendly(m){
+  if(/different from the old/i.test(m))return{f:'np',t:es(m)};
   if(/Invalid login/i.test(m))return{f:'lp',t:'El correo o la contraseña no coinciden. Revisa mayúsculas y espacios, o toca "¿Olvidaste tu contraseña?".'};
   if(/not confirmed/i.test(m))return{f:'lu',t:'Aún no confirmas tu correo. Abre el mensaje que te enviamos y toca el enlace. Si no lo ves, revisa la carpeta de Spam o Correo no deseado.'};
   if(/already registered/i.test(m))return{f:'ru',t:'Ese correo ya tiene una cuenta. Toca "Ya tengo cuenta" e inicia sesión.'};
   if(/rate limit|too many|seconds/i.test(m))return{f:'',t:'Se hicieron demasiados intentos. Espera unos minutos y vuelve a probar.'};
-  if(/password/i.test(m))return{f:'rp',t:'Esa contraseña no es suficientemente segura. Usa 8 o más caracteres con letras y números.'};
-  return{f:'',t:m};
+  if(/password/i.test(m))return{f:'rp',t:es(m)};
+  return{f:'',t:es(m)};
 }
 function go(d){ui.tab=d.tab;if(d.sub)ui.sub=d.sub;ui.msg=null;render();window.scrollTo(0,0);setTimeout(()=>{const f=d.focus&&document.getElementById(d.focus);if(f)f.focus();const sc=d.scroll&&document.getElementById(d.scroll);if(sc)sc.scrollIntoView({behavior:'smooth'})},60)}
 const card=(h,t,btn)=>`<div class="card"><h3>${h}</h3><small>${t}</small>${btn}</div>`;
 function emptyLive(){if(S.groups.length)return '';return isAdmin()?card('Aún no hay grupos','Crea tu primer grupo para empezar a armar horarios.','<button class="btn primary" data-act="goto" data-tab="setup" data-sub="g" data-focus="ng">+ Crear mi primer grupo</button>'):card('Aún no hay horario','Dirección todavía no lo publica. Cuando lo haga lo verás aquí.','<button class="btn primary" data-act="goto" data-tab="me" data-scroll="mi-carga">Ver mi carga</button>')}
 function emptyTable(){if(S.schedule.length)return '';return isAdmin()?card('Todavía no hay horario generado','Cuando tengas grupos, asignaturas y maestros, genéralo con un clic.','<button class="btn primary" data-act="goto" data-tab="setup" data-sub="x">Ir a generar el horario →</button>'):card('Todavía no hay horario','Aparecerá aquí cuando Dirección lo genere.','')}
 function emptyMe(){if(isAdmin()||S.schedule.some(e=>e.t===(S.prof&&S.prof.id)))return '';return card('Aún no tienes clases asignadas','Dirección aún no te asigna materias o no ha generado el horario. En Mi carga verás tus materias, grupos y horas.','<button class="btn primary" data-act="goto" data-tab="me" data-scroll="mi-carga">Ver mi carga →</button>')}
-function MFAFORM(){return `<div class="card hero login"><div class="logo"><b>Verificación en dos pasos</b></div>${ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:''}<small>Abre tu app autenticadora y escribe el código de 6 dígitos de Planify.</small><div class="field"><label for="mfal">Código de 6 dígitos</label><input type="text" id="mfal" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div><button class="btn primary" data-act="mfalogin">Verificar y entrar →</button><button class="btn ghost" data-act="logout">Cancelar</button></div>`}
+function MFAFORM(){return `<div class="card hero login"><div class="logo"><img class="biglogo" src="planify-logo.png" alt="Planify"><b>Verificación en dos pasos</b></div>${ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:''}<small>Abre tu app autenticadora y escribe el código de 6 dígitos de Planify.</small><div class="field"><label for="mfal">Código de 6 dígitos</label><input type="text" id="mfal" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div><button class="btn primary" data-act="mfalogin">Verificar y entrar →</button><button class="btn ghost" data-act="logout">Cancelar</button></div>`}
 function mfaCard(){
   if((S.mfa||[]).length)return `<div class="card" id="mfa-card"><h3>Verificación en dos pasos</h3><small>Activada. Al iniciar sesión te pediremos el código de tu app autenticadora.</small><button class="btn small ghost${ui.confirm==='mfaoff'?' confirm':''}" data-act="mfaoff">${ui.confirm==='mfaoff'?'¿Seguro? Toca otra vez para desactivar':'Desactivar'}</button></div>`;
   if(ui.enr)return `<div class="card" id="mfa-card"><h3>Activa la verificación en dos pasos</h3><small>1. Abre Google Authenticator, Microsoft Authenticator o similar. 2. Escanea este código. 3. Escribe el número de 6 dígitos que muestra.</small><div style="text-align:center"><img src="${ui.enr.qr}" alt="Código QR para tu app autenticadora" width="180" height="180"></div><small>¿No puedes escanear? Escribe esta clave: <b class="mono">${esc(ui.enr.secret)}</b></small><div class="field"><label for="mfac">Código de 6 dígitos</label><input type="text" id="mfac" inputmode="numeric" maxlength="6" autocomplete="one-time-code"></div><button class="btn primary" data-act="mfaverify">Confirmar y activar</button></div>`;
@@ -378,39 +405,39 @@ function mfaCard(){
 }
 const norm=t=>String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function entries(){return (isAdmin()?[
- ['📅','Generar horario equitativo','generar horario reparto crear armar','setup','x'],
- ['🏫','Crear un grupo','grupo nuevo agregar salon crear','setup','g','ng'],
- ['👤','Elegir o cambiar el tutor de un grupo','tutor tutoria grupo cambiar','setup','g'],
- ['📚','Agregar asignaturas por semestre','asignatura materia semestre agregar','setup','a','cn'],
- ['🎓','Crear una especialidad o submódulo','especialidad submodulo modulo carrera','setup','a','en'],
- ['⏰','Cambiar hora de entrada, duración o receso','receso hora entrada jornada descanso duracion','setup','e','hi-M'],
- ['🖼️','Subir el logo de la escuela','logo imagen escuela nombre','setup','e'],
- ['🗓️','Avanzar al siguiente ciclo escolar','ciclo semestre avanzar siguiente agosto febrero','setup','g'],
- ['✅','Aprobar solicitudes de acceso','solicitud aprobar acceso maestros nuevos autorizar','setup','p'],
- ['🛡️','Agregar o quitar administradores','administrador admin quitar agregar','setup','p'],
- ['⏱️','Editar nombramiento y horas de un maestro','horas nombramiento 20 30 40 tiempo completo medio extra maestro','setup','p'],
- ['🖨️','Imprimir horarios en PDF','pdf imprimir horario salon descargar','table'],
- ['🔍','Ver el horario de un grupo o maestro','horario grupo maestro consultar ver','table'],
- ['🟢','Ver qué grupos tienen maestro ahora','ahora en vivo sin maestro cobertura','school'],
- ['🔒','Activar verificación en dos pasos','seguridad dos pasos 2fa contrasena autenticacion','setup','e','mfa-card']
+ ['','Generar horario equitativo','generar horario reparto crear armar','setup','x'],
+ ['','Crear un grupo','grupo nuevo agregar salon crear','setup','g','ng'],
+ ['','Elegir o cambiar el tutor de un grupo','tutor tutoria grupo cambiar','setup','g'],
+ ['','Agregar asignaturas por semestre','asignatura materia semestre agregar','setup','a','cn'],
+ ['','Crear una especialidad o submódulo','especialidad submodulo modulo carrera','setup','a','en'],
+ ['','Cambiar hora de entrada, duración o receso','receso hora entrada jornada descanso duracion','setup','e','hi-M'],
+ ['','Subir el logo de la escuela','logo imagen escuela nombre','setup','e'],
+ ['','Avanzar al siguiente ciclo escolar','ciclo semestre avanzar siguiente agosto febrero','setup','g'],
+ ['','Aprobar solicitudes de acceso','solicitud aprobar acceso maestros nuevos autorizar','setup','p'],
+ ['','Agregar o quitar administradores','administrador admin quitar agregar','setup','p'],
+ ['','Editar nombramiento y horas de un maestro','horas nombramiento 20 30 40 tiempo completo medio extra maestro','setup','p'],
+ ['','Imprimir horarios en PDF','pdf imprimir horario salon descargar','table'],
+ ['','Ver el horario de un grupo o maestro','horario grupo maestro consultar ver','table'],
+ ['','Ver qué grupos tienen maestro ahora','ahora en vivo sin maestro cobertura','school'],
+ ['','Activar verificación en dos pasos','seguridad dos pasos 2fa contrasena autenticacion','setup','e','mfa-card']
  ]:[
- ['🏠','Ver mi día y qué sigue','mi dia siguiente clase hoy','me'],
- ['📚','Ver mis materias y grupos asignados','materias grupos asignadas carga horas','me','','','mi-carga'],
- ['🧑‍🏫','Marcar que soy tutor de un grupo','tutor tutoria','me','','','mis-grupos'],
- ['🙋','Avisar que no asistiré o tengo junta','falta ausente junta asistire avisar','me'],
- ['⏱️','Pedir más horas de lo habitual (opcional)','horas extra mas solicitar nombramiento','me','','','mis-horas'],
- ['🗓️','Consultar el horario de un grupo','horario grupo consultar','table'],
- ['🟢','Ver quién está disponible ahora','disponible ahora en vivo sala maestros','school'],
- ['🔒','Seguridad de mi cuenta (dos pasos)','seguridad dos pasos 2fa','me','','','mfa-card']
- ]).concat([['🚪','Cerrar sesión','salir cerrar sesion','logout']])}
+ ['','Ver mi día y qué sigue','mi dia siguiente clase hoy','me'],
+ ['','Ver mis materias y grupos asignados','materias grupos asignadas carga horas','me','','','mi-carga'],
+ ['','Marcar que soy tutor de un grupo','tutor tutoria','me','','','mis-grupos'],
+ ['','Avisar que no asistiré o tengo junta','falta ausente junta asistire avisar','me'],
+ ['','Pedir más horas de lo habitual (opcional)','horas extra mas solicitar nombramiento','me','','','mis-horas'],
+ ['','Consultar el horario de un grupo','horario grupo consultar','table'],
+ ['','Ver quién está disponible ahora','disponible ahora en vivo sala maestros','school'],
+ ['','Seguridad de mi cuenta (dos pasos)','seguridad dos pasos 2fa','me','','','mfa-card']
+ ]).concat([['','Cerrar sesión','salir cerrar sesion','logout']])}
 (function(){
   const box=document.getElementById('search');
-  box.innerHTML='<div class="sbox"><span aria-hidden="true">🔎</span><input id="q" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qres" aria-label="Buscar en Planify" placeholder="Buscar en Planify…"></div><div class="sres" id="qres" role="listbox" hidden></div>';
+  box.innerHTML='<div class="sbox"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><input id="q" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qres" aria-label="Buscar en Planify" placeholder="Buscar en Planify…"></div><div class="sres" id="qres" role="listbox" hidden></div>';
   const q=document.getElementById('q'),res=document.getElementById('qres');let list=[],idx=-1,ph=0;
   const show=()=>{
     const t=norm(q.value).split(/\s+/).filter(Boolean),all=entries();
     list=t.length?all.filter(e=>t.every(w=>norm(e[1]+' '+e[2]).includes(w))).slice(0,7):all.slice(0,6);idx=list.length?0:-1;
-    res.innerHTML=(t.length?'':'<h4>Prueba buscar…</h4>')+(list.length?list.map((e,i)=>`<button role="option" data-i="${i}" class="${i===idx?'act':''}"><span aria-hidden="true">${e[0]}</span><span>${esc(e[1])}</span></button>`).join(''):`<small>No encontré “${esc(q.value)}”. Prueba con: horario, grupo, receso, maestros o PDF.</small>`);
+    res.innerHTML=(t.length?'':'<h4>Prueba buscar…</h4>')+(list.length?list.map((e,i)=>`<button role="option" data-i="${i}" class="${i===idx?'act':''}"><span>${esc(e[1])}</span></button>`).join(''):`<small>No encontré “${esc(q.value)}”. Prueba con: horario, grupo, receso, maestros o PDF.</small>`);
     res.hidden=false;q.setAttribute('aria-expanded','true');
   };
   const hide=()=>{res.hidden=true;q.setAttribute('aria-expanded','false')};
@@ -430,10 +457,10 @@ function entries(){return (isAdmin()?[
 
 function pasos(){
   if(!isAdmin())return '';
-  const rq=S.requests.length?`<div class="card alert"><b>🔔 ${S.requests.length} solicitud(es) de acceso por aprobar</b><small>Configurar → 4 · Maestros</small></div>`:'';
+  const rq=S.requests.length?`<div class="card alert"><b>${S.requests.length} solicitud(es) de acceso por aprobar</b><small>Configurar → 4 · Maestros</small></div>`:'';
   const st=[[S.hasHor,'Configura la jornada y el receso','Configurar → 1 · Escuela'],[S.catalog.length>0,'Agrega las asignaturas de cada semestre','Configurar → 2 · Asignaturas'],[S.groups.length>0,'Crea tus grupos','Configurar → 3 · Grupos'],[S.teachers.length>0||S.requests.length>0,'Pasa el enlace y la clave del plantel a tus maestros','Configurar → 4 · Maestros'],[S.teachers.length>0,'Aprueba sus solicitudes','Configurar → 4 · Maestros'],[S.schedule.length>0,'Genera el horario equitativo','Configurar → 6 · Generar']];
   if(st.every(x=>x[0]))return rq;
-  return rq+`<div class="card hero"><h3>Primeros pasos</h3><div class="list">${st.map(x=>`<div class="li"><div>${x[0]?'✅':'⬜'} ${x[1]}${x[2]?` <small>· ${x[2]}</small>`:''}</div></div>`).join('')}</div></div>`;
+  return rq+`<div class="card hero"><h3>Primeros pasos</h3><div class="list">${st.map(x=>`<div class="li"><div><span class="pk${x[0]?' okk':''}" aria-hidden="true">${x[0]?'✓':''}</span> ${x[1]}${x[2]?` <small>· ${x[2]}</small>`:''}</div></div>`).join('')}</div></div>`;
 }
 function misPref(){
   const t=S.teachers.find(x=>x.id===(S.prof&&S.prof.id));if(isAdmin()||!t||!S.groups.length)return '';
@@ -460,6 +487,8 @@ function hoursEditor(){
   <div class="stepbox" id="hdw"><small class="need">Marca <b>todas</b> las disciplinas que da este maestro. Es <b>obligatorio</b> elegir al menos una asignatura o una especialidad.</small>
   <div class="field"><label>📚 Disciplinas de <b class="k">materias</b></label><div class="checks">${(S.disc||[]).filter(d=>!d.esp).map(d=>`<label class="chk"><input type="checkbox" class="hdc" data-esp="0" value="${d.id}"${tKind(t,false).includes(d.id)?' checked':''}> ${esc(d.n)}</label>`).join('')||'<small>Aún no hay disciplinas de materias. Créalas en el paso 2.</small>'}</div></div>
   <div class="field"><label>🛠️ <b class="k">Especialidades</b> (módulos)</label><div class="checks">${(S.disc||[]).filter(d=>d.esp).map(d=>`<label class="chk"><input type="checkbox" class="hdc" data-esp="1" value="${d.id}"${tKind(t,true).includes(d.id)?' checked':''}> ${esc(d.n)}</label>`).join('')||'<small>Aún no hay disciplinas de especialidad. Créalas en el paso 2.</small>'}</div></div></div>
+  <div class="field"><label for="htp">Tipo de maestro</label><select id="htp" class="f"><option value="docente"${t.adm?'':' selected'}>Docente (varios grupos)</option><option value="administrativo"${t.adm?' selected':''}>Docente administrativo (un solo grupo, ambos turnos)</option></select></div>
+  <details class="card"><summary>Normativa DGETI (consulta)</summary><ul><li>Medio tiempo: <b>20 h</b> por semana.</li><li>Tres cuartos de tiempo: <b>30 h</b>.</li><li>Tiempo completo: <b>40 h</b>.</li><li>Por horas de asignatura: las horas dependen de las asignaturas que tenga el maestro.</li><li>Más horas: se dan a juicio de la Dirección, con presupuesto y necesidad académica. En Planify son las <b>horas extra</b> que autorizas.</li></ul><small>Resumen de lo que pude consultar de las Normas de la DGETI. No es asesoría legal.</small></details>
   <div class="field"><label for="hn">Nombramiento</label><select id="hn" class="f"><option value="">Sin definir (sin límite)</option>${[['medio','Medio tiempo · 20 h'],['tres','Tres cuartos de tiempo · 30 h'],['tc','Tiempo completo · 40 h'],['asig','Por horas de asignatura']].map(([v,l])=>`<option value="${v}"${t.nomb===v?' selected':''}>${l}</option>`).join('')}</select></div>
   <div class="row"><div class="field" style="flex:1"><label for="hb">Horas semanales de nombramiento</label><input type="number" id="hb" min="1" max="60" value="${t.base||''}"></div><div class="field" style="flex:1"><label for="hm">Máximo frente a grupo (opcional)</label><input type="number" id="hm" min="1" max="60" value="${t.maxf||''}"></div></div>
   <div class="field"><label for="he">Horas extra autorizadas</label><input type="number" id="he" min="0" max="20" value="${t.exa||0}"><small>${t.exs?'El maestro solicitó +'+t.exs+' h.':'El maestro no ha solicitado horas extra.'}</small></div>
@@ -509,7 +538,7 @@ document.addEventListener('change',async ev=>{const t=ev.target;if(t.classList.c
     else{const x=await sb.from('assignments').upsert({school_id:sid,teacher_id:t.value,grupo:t.dataset.g,materia:t.dataset.s,horas:+t.dataset.h},{onConflict:'school_id,grupo,materia'});if(x.error)toast(x.error.message)}
     await load()
   }else if(t.classList.contains('cdis')||t.classList.contains('mdis')){const x=await sb.from(t.classList.contains('cdis')?'semester_subjects':'submodules').update({discipline_id:t.value||null}).eq('id',t.dataset.id);if(x.error)toast(x.error.message);await load()
-  }else if(t.id==='rc'){refreshDisc(t.value)}else if(t.id==='cs'){ui.csel=t.value;render()}else if(t.id==='me2'){const nm=specName(t.value).toLowerCase(),d=(S.disc||[]).find(x=>x.esp&&x.n.toLowerCase()===nm),m=$('#md');if(m&&d&&!m.value)m.value=d.id}else if(t.id==='gtu'){await sb.from('groups').update({tutor_id:t.value||null}).eq('school_id',S.prof.school_id).eq('nombre',ui.gedit);await load()}});
+  }else if(t.id==='cs'){ui.csel=t.value;render()}else if(t.id==='me2'){const nm=specName(t.value).toLowerCase(),d=(S.disc||[]).find(x=>x.esp&&x.n.toLowerCase()===nm),m=$('#md');if(m&&d&&!m.value)m.value=d.id}else if(t.id==='gtu'){await sb.from('groups').update({tutor_id:t.value||null}).eq('school_id',S.prof.school_id).eq('nombre',ui.gedit);await load()}});
 function printSheets(list){
   const y=new Date().getFullYear(),per=(perSaved()||perAuto()).toUpperCase();
   const sem=['','PRIMERO','SEGUNDO','TERCERO','CUARTO','QUINTO','SEXTO'];
@@ -546,7 +575,8 @@ const loadOf=tid=>effA().filter(a=>a.t===tid).reduce((n,a)=>n+a.h,0)+S.groups.fi
 const tIds=t=>[...new Set([t.disc,t.esp,...(t.extra||[])].filter(Boolean))];
 const tKind=(t,esp)=>tIds(t).filter(id=>{const d=(S.disc||[]).find(x=>x.id===id);return d?!!d.esp===esp:(esp?id===t.esp:id!==t.esp)});
 const givesKind=(t,d)=>{const L=tKind(t,d.kind==='esp');return d.disc?L.includes(d.disc):L.length>0};
-const discChips=t=>tKind(t,false).map(i=>chip('info',discName(i))).join(' ')+' '+tKind(t,true).map(i=>chip('ok','Esp.: '+discName(i))).join(' ');
+const admChip=t=>t.adm?chip('warn','Administrativo: 1 grupo')+' ':'';
+const discChips=t=>admChip(t)+tKind(t,false).map(i=>chip('info',discName(i))).join(' ')+' '+tKind(t,true).map(i=>chip('ok','Esp.: '+discName(i))).join(' ');
 function demandsFor(){const out=[];
   for(const g of S.groups){const sem=S.gsem[g],sp=S.gspec[g];
     for(const x of subsFor(S,g)){if(x.n==='Tutoría'||!(x.h>0))continue;
@@ -578,18 +608,19 @@ const discOpts=(sel,esp)=>(S.disc||[]).filter(d=>!!d.esp===esp).map(d=>`<option 
 function teacherOptions(d,cur){
   const el=S.teachers.filter(t=>eligibleTurno(t,d.g)||t.id===cur);
   const lab=t=>{const c=capOf(t),l=loadOf(t.id),over=c&&l+(cur===t.id?0:d.h)>c;return esc(t.name)+' ('+l+'/'+(c||'sin tope')+' h)'+(over?' · rebasa tope':'')};
-  const opt=t=>`<option value="${t.id}"${cur===t.id?' selected':''}>${lab(t)}</option>`;
+  const lock=t=>t.adm&&(S.assign||[]).some(a=>a.t===t.id&&a.g!==d.g);
+  const opt=t=>`<option value="${t.id}"${cur===t.id?' selected':''}${lock(t)?' disabled':''}>${lab(t)}${t.adm?lock(t)?' · administrativo, ya tiene su grupo':' · administrativo (1 solo grupo)':''}</option>`;
   const a=el.filter(t=>givesKind(t,d)),b=el.filter(t=>!givesKind(t,d));
   return '<option value="">— Automático —</option>'+(a.length?`<optgroup label="Misma disciplina">${a.map(opt).join('')}</optgroup>`:'')+(b.length?`<optgroup label="Otra disciplina (decide Dirección)">${b.map(opt).join('')}</optgroup>`:'')}
 function asignarHTML(){
   const dem=demandsFor(),cub=porCubrir(),cnt=dem.filter(d=>!(S.assign||[]).some(a=>a.g===d.g&&a.s===d.s)).length;
   const cubHTML=cub.length?cub.map(r=>{const nm=r.disc?discName(r.disc):(r.kind==='esp'?'Módulos sin disciplina':'Asignaturas sin disciplina'),falta=r.free!==null&&r.free<r.h;
     return `<div class="li"><div><b>${esc(nm)}</b><br><small>${r.n} materia(s) · <b class="k">${r.h} h</b> en automático · capacidad libre de sus maestros: ${r.free===null?'sin tope':r.free+' h'}${r.any?'':' · <b class="k">ningún maestro la da</b>'}</small></div>${falta||!r.any?chip('bad','Faltan '+(r.free===null?r.h:Math.max(0,r.h-r.free))+' h'):chip('ok','Alcanza')}</div>`}).join(''):'<small>✅ Todas las materias y módulos tienen maestro fijo.</small>';
-  const maest=S.teachers.map(t=>{const l=loadOf(t.id),c=capOf(t);return `<div class="li"><div style="flex:1"><b>${esc(t.name)}</b> ${discChips(t)}<div class="bar"><i style="width:${c?Math.min(100,l/c*100):Math.min(100,l/40*100)}%"></i></div></div><span class="mono">${l}${c?' / '+c:''} h</span></div>`}).join('')||'<small>Aún no hay maestros aprobados.</small>';
+  const maest=S.teachers.map(t=>{const l=loadOf(t.id),c=capOf(t);return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${esc(t.name)}</b><div class="chips">${discChips(t)}</div><div class="bar"><i style="width:${c?Math.min(100,l/c*100):Math.min(100,l/40*100)}%"></i></div></div><div class="row" style="width:100%"><span class="mono">${l}${c?' / '+c:''} h</span><button class="btn small" data-act="hedit" data-id="${t.id}">Modificar horas</button></div></div>`}).join('')||'<small>Aún no hay maestros aprobados.</small>';
   const grp=[...S.groups].sort().map(g=>{const L=dem.filter(d=>d.g===g),pend=L.filter(d=>!(S.assign||[]).some(a=>a.g===g&&a.s===d.s)).length;
     return `<details class="card"${ui.asgG===g?' open':''}><summary><b>${esc(g)}</b> · ${S.gsem[g]}° · ${esc(S.gt[g]||'Matutino')} ${pend?chip('info',pend+' en automático'):chip('ok','Todo fijo')}</summary>
     <div class="list">${L.map(d=>{const a=(S.assign||[]).find(x=>x.g===g&&x.s===d.s);return `<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:150px"><b>${esc(d.s)}</b><br><small>${d.h} h · ${d.disc?esc(discName(d.disc)):'sin disciplina'}${d.kind==='esp'?' · módulo':''}</small></div><select class="f asg" data-g="${esc(g)}" data-s="${esc(d.s)}" data-h="${d.h}" aria-label="Maestro de ${esc(d.s)} en ${esc(g)}" style="max-width:260px">${teacherOptions(d,a&&a.t)}</select></div>`}).join('')||'<small>Este grupo no tiene asignaturas.</small>'}</div></details>`}).join('');
-  return `<!--@n--><div class="card"><h3>Asignar maestros (opcional)</h3><small>Al generar el horario, la app reparte <b class="k">sola</b> cada materia y módulo según la <b class="k">disciplina</b> de cada maestro, su <b class="k">turno</b> y sus <b class="k">horas de servicio</b>. Aquí solo fijas a mano a quién quieres en algunas materias; lo demás queda en automático.</small>
+  return `${ui.hedit?'<!--@n-->'+hoursEditor():''}<!--@n--><div class="card"><h3>Asignar maestros (opcional)</h3><small>Al generar el horario, la app reparte <b class="k">sola</b> cada materia y módulo según la <b class="k">disciplina</b> de cada maestro, su <b class="k">turno</b> y sus <b class="k">horas de servicio</b>. Aquí solo fijas a mano a quién quieres en algunas materias; lo demás queda en automático.</small>
   <button class="btn primary" data-act="asgSuggest">Fijar sugerencias (${cnt} en automático) →</button>
   <button class="btn ghost${ui.confirm==='asgClear'?' confirm':''}" data-act="asgClear">${ui.confirm==='asgClear'?'¿Seguro? Se quitan todas':'Quitar todas las asignaciones'}</button></div>
   <!--@n--><div class="card"><h3>Horas sin maestro fijo (las reparte la app)</h3><div class="list">${cubHTML}</div></div>
@@ -612,11 +643,12 @@ function misMat(){
   <small>Tu tope de horas lo fija Dirección según tu nombramiento (por ejemplo 20, 30 o 40 h). Si necesitas más, pide horas extra abajo.</small></div>`;
 }
 const _vl=vLogin;
-vLogin=function(){return ui.mfaLogin?MFAFORM():ui.rec?`<div class="card hero login"><div class="logo"><b>Nueva contraseña</b></div>${ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:''}<div class="field"><label for="np">Escribe tu nueva contraseña</label><input type="password" id="np" autocomplete="new-password"><small>Tu contraseña debe tener:</small>${pwList('pwl-np','')}</div><button class="btn primary" data-act="setpw">Guardar contraseña</button></div>`:_vl()};
+vLogin=function(){return ui.mfaLogin?MFAFORM():ui.rec?`<div class="card hero login"><div class="logo"><img class="biglogo" src="planify-logo.png" alt="Planify"><b>Nueva contraseña</b></div>${ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:''}<div class="field"><label for="np">Escribe tu nueva contraseña</label><input type="password" id="np" autocomplete="new-password"><small>Tu contraseña debe tener:</small>${pwList('pwl-np','')}</div><button class="btn primary" data-act="setpw">Guardar contraseña</button></div>`:_vl()};
 async function load(){
   const adm=S.prof&&S.prof.rol==='admin';
   const [t,g,s,st,al,sp,sm,cat,gs,dis,asg]=await Promise.all([sb.from('teachers').select('*'),sb.from('groups').select('*'),sb.from('schedule').select('*'),sb.from('status').select('*'),adm?sb.from('access_requests').select('*').order('created_at'):null,sb.from('specialties').select('*'),sb.from('submodules').select('*'),sb.from('semester_subjects').select('*'),sb.from('group_subjects').select('*'),sb.from('disciplines').select('*').order('nombre'),sb.from('assignments').select('*')]);
-  S.teachers=(t.data||[]).filter(x=>x.rol!=='admin').map(x=>({id:x.id,name:x.nombre,subjects:x.materias||[],turno:x.turno,prefs:x.prefs||[],nomb:x.nombramiento,base:x.horas_base,maxf:x.max_frente,exs:x.extra_solicitadas||0,exa:x.extra_autorizadas||0,disc:x.discipline_id,esp:x.esp_discipline_id,extra:x.disciplinas_extra||[]}));
+  S.teachers=(t.data||[]).filter(x=>x.rol!=='admin').map(x=>({id:x.id,name:x.nombre,subjects:x.materias||[],turno:x.turno,prefs:x.prefs||[],nomb:x.nombramiento,base:x.horas_base,maxf:x.max_frente,exs:x.extra_solicitadas||0,exa:x.extra_autorizadas||0,disc:x.discipline_id,esp:x.esp_discipline_id,extra:x.disciplinas_extra||[],adm:x.tipo==='administrativo'}));
+  S.teachers.forEach(t=>{if(t.adm)t.turno='Ambos'});
   S.users=S.teachers;S.admins=(t.data||[]).filter(x=>x.rol==='admin').map(x=>({id:x.id,name:x.nombre,uid:x.user_id}));S.gt={};S.gsem={};S.gspec={};S.gtutor={};(g.data||[]).forEach(x=>{S.gt[x.nombre]=x.turno;S.gsem[x.nombre]=x.semestre;S.gspec[x.nombre]=x.specialty_id;S.gtutor[x.nombre]=x.tutor_id});S.specs=(sp&&sp.data||[]).map(x=>({id:x.id,n:x.nombre}));S.sm=(sm&&sm.data||[]).map(x=>({id:x.id,spec:x.specialty_id,sem:x.semestre,n:x.nombre,h:x.horas,disc:x.discipline_id}));S.catalog=(cat&&cat.data||[]).map(x=>({id:x.id,sem:x.semestre,n:x.nombre,h:x.horas,disc:x.discipline_id,sp:x.specialty_id}));S.disc=(dis&&dis.data||[]).map(x=>({id:x.id,n:x.nombre,esp:!!x.usa_especialidad}));S.gsub={};(gs&&gs.data||[]).forEach(x=>(S.gsub[x.grupo]=S.gsub[x.grupo]||[]).push({id:x.id,n:x.nombre,h:x.horas}));S.groups=Object.keys(S.gt).sort();S.requests=al&&al.data||[];S.allowed=[];
   S.assign=(asg&&asg.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,h:x.horas}));
   S.schedule=(s.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,d:x.dia,p:x.hora}));
@@ -638,20 +670,21 @@ async function afterAuth(cct){if(ui.rec||location.hash.includes('type=recovery')
   let {data:p,error:pe}=await getP(session.user.id);
   if(!p){
     let pend=null,pe2=null;try{pend=JSON.parse(localStorage.getItem('planify.pend'))}catch(e){}
-    const um=session.user.user_metadata||{};if(!pend&&um.cct)pend={email:(session.user.email||'').toLowerCase(),cct:um.cct,name:um.nombre,turno:um.turno,disc:um.disc,esp:um.esp};
+    const um=session.user.user_metadata||{};if(!pend&&um.cct)pend={email:(session.user.email||'').toLowerCase(),cct:um.cct,name:um.nombre,turno:um.turno,tipo:um.tipo,disc:um.disc,esp:um.esp,extra:um.extra};
     if(pend&&pend.email===(session.user.email||'').toLowerCase()){
-      const r=await sb.rpc('request_access',{p_cct:pend.cct,p_nombre:pend.name,p_turno:pend.turno,p_discipline:pend.disc||null,p_esp:pend.esp||null});
-      if(r.error||r.data!=='ok')pe2=r.error?r.error.message:r.data;else localStorage.removeItem('planify.pend');
+      const r=await sb.rpc('request_access',{p_cct:pend.cct,p_nombre:pend.name,p_turno:pend.turno,p_discipline:pend.disc||null,p_esp:pend.esp||null,p_extra:pend.extra||[],p_tipo:pend.tipo||'docente'});
+      if(r.error||r.data!=='ok')pe2=r.error?es(r.error.message):r.data;else localStorage.removeItem('planify.pend');
     }
     const rq=await sb.from('access_requests').select('id').eq('user_id',session.user.id).maybeSingle();
     S.sess=null;S.prof=null;
-    ui.msg=rq.data?{ok:1,t:'⏳ Tu solicitud ya está enviada. Falta que Dirección la apruebe; vuelve a intentar más tarde.'}:{ok:0,t:pe2||(pe&&pe.message)||'Esta cuenta no tiene acceso a ninguna escuela. Toca "Crear cuenta" para enviar tu solicitud.'};
+    ui.msg=rq.data?{ok:1,t:'Tu solicitud ya está enviada. Falta que Dirección la apruebe; vuelve a intentar más tarde.'}:{ok:0,t:pe2||(pe&&es(pe.message))||'Esta cuenta no tiene acceso a ninguna escuela. Toca "Crear cuenta" para enviar tu solicitud.'};
     await sb.auth.signOut();render();return
   }
   const {data:sc}=await sb.from('schools').select('*').eq('id',p.school_id).maybeSingle();
   if(cct&&(!sc||sc.cct!==cct)){S.sess=null;S.prof=null;ui.errs=[['lc','Esta cuenta no pertenece a ese plantel. Revisa la clave (CCT).']];ui.msg={ok:0,t:'La clave del plantel (CCT) no corresponde a tu cuenta. Revisa el campo marcado; tus datos siguen ahí.'};await sb.auth.signOut();render();return}
-  if(sc){S.school=sc.nombre;if(sc.logo)S.logo=sc.logo;S.ciclo=sc.ciclo||'impar';S.cct=sc.cct;S.hasHor=!!sc.horario;if(sc.horario){CFG.M={...CFG.M,...(sc.horario.M||{})};CFG.V={...CFG.V,...(sc.horario.V||{})};CFG.periodo=sc.horario.periodo||'';CFG.perI=sc.horario.perI||'';CFG.perP=sc.horario.perP||''}buildTimes()}
+  if(sc){S.school=sc.nombre;if(sc.logo)S.logo=sc.logo;S.logoUrl=sc.logo_url||'';S.ciclo=sc.ciclo||'impar';S.cct=sc.cct;S.hasHor=!!sc.horario;if(sc.horario){CFG.M={...CFG.M,...(sc.horario.M||{})};CFG.V={...CFG.V,...(sc.horario.V||{})};CFG.periodo=sc.horario.periodo||'';CFG.perI=sc.horario.perI||'';CFG.perP=sc.horario.perP||''}buildTimes()}
   S.sess=session.user.id;S.prof={id:p.id,name:p.nombre,rol:p.rol,school_id:p.school_id};if(p.rol!=='admin')S.me=p.id;
+  setTimeout(()=>{syncMeta();if(p.rol==='admin'&&S.logo&&!S.logoUrl)uploadLogo(S.logo)},800);
   try{const {data:fl}=await sb.auth.mfa.listFactors();S.mfa=((fl&&fl.totp)||[]).filter(f=>f.status==='verified')}catch(e){S.mfa=[]}
   ui.msg=null;ui.tab='me';seen=new Set();subscribe();await load();
 }
@@ -671,24 +704,33 @@ document.addEventListener('click',async ev=>{
       if(error){if(++LOCK.n>=5){LOCK.u=Date.now()+60000;LOCK.n=0}const m=friendly(error.message);ui.errs=m.f?[[m.f,m.t]]:[];ui.msg={ok:0,t:m.f?'No se pudo entrar. Revisa el campo marcado; tus datos siguen ahí.':m.t};render()}
       else await afterAuth(cct);
     }else if(a==='reg'){
-      const name=$('#rn').value.trim(),email=$('#ru').value.trim(),pw=$('#rp').value,cct=$('#rc').value.trim().toUpperCase(),turno=$('#rt').value,errs=[];
+      const name=$('#rn').value.trim(),email=$('#ru').value.trim(),pw=$('#rp').value,cct=$('#rc').value.trim().toUpperCase(),tipo=$('#rtipo').value==='administrativo'?'administrativo':'docente',turno=tipo==='administrativo'?'Ambos':$('#rt').value,errs=[];
       if(!cct)errs.push(['rc','Escribe la clave de tu plantel (CCT). Pídela a Dirección si no la tienes.']);
       if(name.length<3)errs.push(['rn','Escribe tu nombre completo (nombre y apellido).']);
       if(!email)errs.push(['ru','Escribe tu correo institucional.']);else if(!/^\S+@\S+\.\S+$/.test(email))errs.push(['ru','Revisa tu correo: debe tener la forma nombre@dominio.com']);
       const miss=pwMissing(pw);
       if(miss.length)errs.push(['rp','Tu contraseña necesita '+miss.join(', ')+'.']);
       if(!errs.length){const ex=await sb.rpc('school_exists',{p_cct:cct});if(!ex.data)errs.push(['rc','No encontramos esa clave de plantel. Revisa que esté bien escrita o pídela a Dirección.'])}
-      let disc=null,esp=null;if(!errs.length){const dl=await fetchDisc(cct);disc=$('#rd').value||null;esp=$('#re').value||null;if(!dl.some(d=>d.id===disc&&!d.usa_especialidad))disc=null;if(!dl.some(d=>d.id===esp&&d.usa_especialidad))esp=null;if(!disc&&!esp)errs.push(['rd',dl.length?'Es obligatorio elegir al menos una: la disciplina de tus materias, tu especialidad, o las dos.':'No pudimos cargar las disciplinas de ese plantel. Revisa la clave o pide a Dirección que las cree primero.'])}
+      let discs=[],esp=null;
+      if(!errs.length){const dl=await fetchDisc(cct),dM=dl.filter(d=>!d.usa_especialidad),dE=dl.filter(d=>d.usa_especialidad),n=Math.min(+ui.regCnt||0,6);
+        for(let i=0;i<n;i++){const el=document.getElementById('rd'+(i+1)),v=el?el.value:'';
+          if(!v){errs.push(['rd'+(i+1),'Elige la disciplina '+(i+1)+'.']);continue}
+          if(!dM.some(d=>d.id===v)){errs.push(['rd'+(i+1),'Esa disciplina no es de tu plantel. Vuelve a elegirla.']);continue}
+          if(discs.includes(v)){errs.push(['rd'+(i+1),'Ya elegiste esa disciplina. Elige otra distinta.']);continue}
+          discs.push(v)}
+        const ev=document.getElementById('re');esp=(ev&&ev.value)||null;if(esp&&!dE.some(d=>d.id===esp))esp=null;
+        if(!errs.length&&!discs.length&&!esp)errs.push([document.getElementById('rcnt')?'rcnt':(document.getElementById('re')?'re':'rc'),dl.length?'Es obligatorio elegir al menos una: una disciplina de materias o tu especialidad.':'No pudimos cargar las disciplinas de ese plantel. Revisa la clave o pide a Dirección que las cree primero.'])}
       if(errs.length){ui.errs=errs;ui.msg={ok:0,t:'Revisa los campos marcados en rojo. Lo que ya escribiste se conserva.'};render();return}
-      const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname,data:{nombre:name,cct,turno,disc,esp}}});
+      const pub=ui.pub||{},meta={nombre:name,cct,turno,tipo,disc:discs[0]||null,esp,extra:discs.slice(1),escuela:pub.nombre||'',escuela_logo:pub.logo_url||''};
+      const {data,error}=await sb.auth.signUp({email,password:pw,options:{emailRedirectTo:location.origin+location.pathname,data:meta}});
       if(error){const m=friendly(error.message);ui.errs=m.f?[[m.f,m.t]]:[];ui.msg={ok:0,t:m.f?'Revisa el campo marcado en rojo.':m.t};render();return}
-      localStorage.setItem('planify.pend',JSON.stringify({email:email.toLowerCase(),cct,name,turno,disc,esp}));
-      ui.reg=false;ui.form={};regDisc=[];
+      localStorage.setItem('planify.pend',JSON.stringify({email:email.toLowerCase(),cct,name,turno,tipo,disc:meta.disc,esp,extra:meta.extra}));
+      ui.reg=false;ui.form={};regDisc=[];ui.regCnt=0;ui.regVals=[];ui.regEsp='';ui.pub=null;ui.pubQ=false;
       if(data.session){
-        const r=await sb.rpc('request_access',{p_cct:cct,p_nombre:name,p_turno:turno,p_discipline:disc,p_esp:esp});
+        const r=await sb.rpc('request_access',{p_cct:cct,p_nombre:name,p_turno:turno,p_discipline:meta.disc,p_esp:esp,p_extra:meta.extra,p_tipo:tipo});
         await sb.auth.signOut();S.sess=null;S.prof=null;
         if(r.data==='ok'){localStorage.removeItem('planify.pend');ui.msg={ok:1,t:'Solicitud enviada. Cuando Dirección la apruebe, entra con tu correo y tu contraseña.'}}
-        else ui.msg={ok:0,t:r.error?r.error.message:r.data};
+        else ui.msg={ok:0,t:r.error?es(r.error.message):r.data};
       }else ui.msg={ok:1,t:'Cuenta creada. Te enviamos un correo de confirmación a tu correo institucional. Si no lo ves en la bandeja de entrada, revisa la carpeta de Spam o Correo no deseado. Abre el mensaje, toca el enlace y luego inicia sesión aquí para enviar tu solicitud. Sin confirmar el correo no puedes continuar.'};
       render();
     }else if(a==='logout'){ui.mfaLogin=null;await sb.auth.signOut();S.sess=null;S.prof=null;ui.msg=null;render()}
@@ -706,7 +748,7 @@ document.addEventListener('click',async ev=>{
       if(!regen()){render();return}
       const rows=S.schedule.map(x=>({grupo:x.g,materia:x.s,teacher_id:x.t,dia:x.d,hora:x.p,school_id:S.prof.school_id}));
       await sb.from('schedule').delete().not('id','is',null);
-      if(rows.length){const r=await sb.from('schedule').insert(rows);if(r.error)ui.msg={ok:0,t:'Error al guardar: '+r.error.message}}
+      if(rows.length){const r=await sb.from('schedule').insert(rows);if(r.error)ui.msg={ok:0,t:'Error al guardar: '+es(r.error.message)}}
       await load();
     }else if(a==='delT'){
       const id=b.dataset.t;if(ui.confirm!==id){ui.confirm=id;render();return}
@@ -724,22 +766,22 @@ document.addEventListener('click',async ev=>{
       if(e){const r=await sb.rpc('invite',{p_email:e,p_turno:$('#at').value,p_rol:$('#ar').value});if(r.error)toast(r.error.message);else ui.invite={e,c:r.data};await load()}
     }else if(a==='delA'){await sb.from('allowed_teachers').delete().eq('id',b.dataset.id);await load()
     }else if(a==='ciclo'){S.ciclo=b.dataset.v;await sb.from('schools').update({ciclo:S.ciclo}).eq('id',S.prof.school_id);render()
-    }else if(a==='addE'){const v=$('#en').value.trim();if(!v){fieldErrors([['en','Escribe el nombre de la especialidad, por ejemplo Programación.']]);return}if(v){const r=await sb.from('specialties').insert({school_id:S.prof.school_id,nombre:v});if(r.error)ui.msg={ok:0,t:r.error.message};await load()}
+    }else if(a==='addE'){const v=$('#en').value.trim();if(!v){fieldErrors([['en','Escribe el nombre de la especialidad, por ejemplo Programación.']]);return}if(v){const r=await sb.from('specialties').insert({school_id:S.prof.school_id,nombre:v});if(r.error)ui.msg={ok:0,t:es(r.error.message)};await load()}
     }else if(a==='asgSuggest'){
       const r=suggestAssign();if(!r.rows.length&&!r.missing.length){toast('Todo ya está asignado.');return}
-      if(r.rows.length){const x=await sb.from('assignments').insert(r.rows.map(q=>({school_id:S.prof.school_id,teacher_id:q.t,grupo:q.g,materia:q.s,horas:q.h})));if(x.error){ui.msg={ok:0,t:x.error.message};await load();return}}
+      if(r.rows.length){const x=await sb.from('assignments').insert(r.rows.map(q=>({school_id:S.prof.school_id,teacher_id:q.t,grupo:q.g,materia:q.s,horas:q.h})));if(x.error){ui.msg={ok:0,t:es(x.error.message)};await load();return}}
       ui.msg={ok:r.missing.length?0:1,t:'Se asignaron '+r.rows.length+' materia(s) o módulo(s). '+(r.missing.length?'Quedan '+r.missing.length+' sin maestro con horas disponibles: mira "Horas por cubrir" y elígelos tú abajo.':'Revisa abajo y cambia lo que quieras.')};await load()
     }else if(a==='asgClear'){if(ui.confirm!=='asgClear'){ui.confirm='asgClear';render();return}
-      ui.confirm=null;const x=await sb.from('assignments').delete().eq('school_id',S.prof.school_id);toast(x.error?x.error.message:'Asignaciones quitadas.');await load()
+      ui.confirm=null;const x=await sb.from('assignments').delete().eq('school_id',S.prof.school_id);toast(x.error?es(x.error.message):'Asignaciones quitadas.');await load()
     }else if(a==='addD'){const v=$('#dn').value.trim();if(!v){fieldErrors([['dn','Escribe el nombre de la disciplina, por ejemplo Humanidades.']]);return}
       const r=await sb.from('disciplines').insert({school_id:S.prof.school_id,nombre:v,usa_especialidad:$('#de').checked});
-      if(r.error)toast(/duplicate|unique/i.test(r.error.message)?'Esa disciplina ya existe.':r.error.message);await load()
+      if(r.error)toast(/duplicate|unique/i.test(r.error.message)?'Esa disciplina ya existe.':es(r.error.message));await load()
     }else if(a==='delD'){const k='d:'+b.dataset.id;if(ui.confirm!==k){ui.confirm=k;render();return}
       ui.confirm=null;await sb.from('disciplines').delete().eq('id',b.dataset.id);toast('Disciplina quitada. Sus asignaturas y maestros quedan sin disciplina.');await load()
     }else if(a==='delE'){await sb.from('specialties').delete().eq('id',b.dataset.id);await load()
     }else if(a==='delM'){await sb.from('submodules').delete().eq('id',b.dataset.id);await load()
     }else if(a==='addM'){const n=$('#mn').value.trim(),sp=$('#me2').value;if(!sp){toast('Primero crea una especialidad.');return}if(!n){fieldErrors([['mn','Escribe el nombre del submódulo.']]);return}const mh=+$('#mh').value;if(!(mh>=1&&mh<=20)){fieldErrors([['mh','Las horas de un módulo van de 1 a 20 por semana.']]);return}const dm=$('#md').value;if(!dm){fieldErrors([['md',(S.disc||[]).some(d=>d.esp)?'Elige la disciplina de especialidad de este módulo.':'Primero crea una disciplina de especialidad (con la casilla "Es de especialidad") en la tarjeta Disciplinas.']]);return}if(n&&sp){const r=await sb.from('submodules').insert({school_id:S.prof.school_id,specialty_id:sp,semestre:+$('#ms').value,nombre:n,horas:mh,discipline_id:dm});if(r.error)toast(r.error.message);await load()}
-    }else if(a==='saveM'){const r=await sb.rpc('set_my_subjects',{p_materias:[...new Set([...document.querySelectorAll('.mm:checked')].map(x=>x.value))]});toast(r.error?r.error.message:'Materias guardadas.');await load()
+    }else if(a==='saveM'){const r=await sb.rpc('set_my_subjects',{p_materias:[...new Set([...document.querySelectorAll('.mm:checked')].map(x=>x.value))]});toast(r.error?es(r.error.message):'Materias guardadas.');await load()
     }else if(a==='forgot'){const em=$('#lu').value.trim();
       if(!em)ui.msg={ok:0,t:'Escribe tu correo en el campo de arriba y toca de nuevo "Olvidé mi contraseña".'};
       else{await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});ui.msg={ok:1,t:'Si el correo está registrado, te enviamos un enlace para crear una contraseña nueva.'}}
@@ -748,7 +790,7 @@ document.addEventListener('click',async ev=>{
       const miss=pwMissing(pw);
       if(miss.length){ui.errs=[['np','Tu contraseña necesita '+miss.join(', ')+'.']];ui.msg={ok:0,t:'Revisa el campo marcado en rojo.'};render();return}
       const {error}=await sb.auth.updateUser({password:pw});
-      if(error){ui.msg={ok:0,t:error.message};render();return}
+      if(error){ui.msg={ok:0,t:es(error.message)};render();return}
       ui.rec=false;history.replaceState(null,'',location.pathname);await sb.auth.signOut();S.sess=null;S.prof=null;ui.msg={ok:1,t:'Contraseña actualizada. Inicia sesión.'};render()
     }else if(a==='sub'){ui.sub=b.dataset.v;ui.msg=null;render()
     }else if(a==='cell'){ui.cell={d:+b.dataset.d,p:+b.dataset.p};ui.csel=null;render()
@@ -769,36 +811,38 @@ document.addEventListener('click',async ev=>{
       if(bad){toast('Revisa los datos: entrada tipo 07:00, de 30 a 90 min por hora y máximo 10 horas.');return}
       CFG=nh;buildTimes();if(!valid(S.clock.p))step(1);
       const r=await sb.from('schools').update({horario:CFG}).eq('id',S.prof.school_id);
-      toast(r.error?r.error.message:'Jornada guardada. Genera el horario de nuevo para aplicarla.');render()
+      toast(r.error?es(r.error.message):'Jornada guardada. Genera el horario de nuevo para aplicarla.');render()
     }else if(a==='pdf1'){printSheets([ui.sel])
     }else if(a==='pdfall'){printSheets(S.groups)
     }else if(a==='gedit'){ui.gedit=b.dataset.g;ui.tab='setup';ui.sub='g';render();window.scrollTo(0,0)
     }else if(a==='gclose'){ui.gedit=null;render()
     }else if(a==='gcust'){await ensureOwn(ui.gedit);await load()
     }else if(a==='gsadd'){const n=$('#gsn').value.trim(),h=+$('#gsh').value||3;
-      if(!n){fieldErrors([['gsn','Escribe el nombre de la asignatura.']]);return}if(n){await ensureOwn(ui.gedit);const r=await sb.from('group_subjects').insert({school_id:S.prof.school_id,grupo:ui.gedit,nombre:n,horas:h});if(r.error)toast(r.error.code==='23505'?'Esa asignatura ya está en la lista.':r.error.message);await load()}
+      if(!n){fieldErrors([['gsn','Escribe el nombre de la asignatura.']]);return}if(n){await ensureOwn(ui.gedit);const r=await sb.from('group_subjects').insert({school_id:S.prof.school_id,grupo:ui.gedit,nombre:n,horas:h});if(r.error)toast(r.error.code==='23505'?'Esa asignatura ya está en la lista.':es(r.error.message));await load()}
     }else if(a==='gsdel'){await sb.from('group_subjects').delete().eq('id',b.dataset.id);await load()
     }else if(a==='grst'){await sb.from('group_subjects').delete().eq('grupo',ui.gedit);await load()
     }else if(a==='cadd'){const n=$('#cn').value.trim();
       if(!n){fieldErrors([['cn','Escribe el nombre de la asignatura, por ejemplo Inglés III.']]);return}if(n){const cx=+$('#cx').value;if(!(cx>=1&&cx<=10)){fieldErrors([['cx','Las horas por semana de una asignatura van de 1 a 10.']]);return}const r=await sb.from('semester_subjects').insert({school_id:S.prof.school_id,semestre:+$('#cs2').value,nombre:n,horas:cx,discipline_id:$('#cd').value||null});if(r.error)toast(r.error.message);await load()}
     }else if(a==='cdel'){await sb.from('semester_subjects').delete().eq('id',b.dataset.id);await load()
-    }else if(a==='savePg'){const r=await sb.rpc('set_my_prefs',{p_prefs:[...document.querySelectorAll('.pg:checked')].map(x=>x.value)});toast(r.error?r.error.message:'Listo, tus grupos se tomarán en cuenta al generar el horario.');await load()
-    }else if(a==='saveTu'){const r=await sb.rpc('set_my_tutor',{p_group:$('#tu').value||null});toast(r.error?r.error.message:'Tutoría guardada.');await load()
-    }else if(a==='hedit'){ui.hedit=b.dataset.id;ui.tab='setup';ui.sub='p';render();window.scrollTo(0,0)
+    }else if(a==='savePg'){const r=await sb.rpc('set_my_prefs',{p_prefs:[...document.querySelectorAll('.pg:checked')].map(x=>x.value)});toast(r.error?es(r.error.message):'Listo, tus grupos se tomarán en cuenta al generar el horario.');await load()
+    }else if(a==='saveTu'){const r=await sb.rpc('set_my_tutor',{p_group:$('#tu').value||null});toast(r.error?es(r.error.message):'Tutoría guardada.');await load()
+    }else if(a==='hedit'){ui.hedit=b.dataset.id;ui.tab='setup';ui.sub=(ui.sub==='n'?'n':'p');render();window.scrollTo(0,0)
     }else if(a==='hclose'){ui.hedit=null;render()
     }else if(a==='hsave'){
       const base=+$('#hb').value||null,maxf=+$('#hm').value||null,ex=+$('#he').value||0,errs=[];
       if(base&&(base<1||base>60))errs.push(['hb','Escribe entre 1 y 60 horas.']);
       if(maxf&&(maxf<1||maxf>60))errs.push(['hm','Escribe entre 1 y 60 horas.']);
       if(base&&maxf&&maxf>base)errs.push(['hm','El máximo frente a grupo no puede ser mayor que las horas de nombramiento.']);
+      const nm=$('#hn').value,std={medio:20,tres:30,tc:40}[nm];if(std&&base&&base!==std)errs.push(['hb','Según la normativa DGETI este nombramiento es de '+std+' horas por semana. Para otra cantidad elige "Por horas de asignatura".']);
+      if(std&&!base)errs.push(['hb','Escribe las horas del nombramiento ('+std+' h).']);
       if(ex<0||ex>20)errs.push(['he','Las horas extra van de 0 a 20.']);
       const cm=[...document.querySelectorAll('.hdc[data-esp="0"]:checked')].map(x=>x.value),ce=[...document.querySelectorAll('.hdc[data-esp="1"]:checked')].map(x=>x.value);
       if(!cm.length&&!ce.length)errs.push(['hdw','Elige al menos una disciplina de materias o una especialidad.']);
       if(errs.length){fieldErrors(errs);return}
-      const r=await sb.from('teachers').update({discipline_id:cm[0]||null,esp_discipline_id:ce[0]||null,disciplinas_extra:[...cm.slice(1),...ce.slice(1)],nombramiento:$('#hn').value||null,horas_base:base,max_frente:maxf,extra_autorizadas:ex}).eq('id',ui.hedit);
-      toast(r.error?r.error.message:'Datos guardados. Genera el horario de nuevo para aplicarlos.');if(!r.error)ui.hedit=null;await load()
-    }else if(a==='hok'){const r=await sb.from('teachers').update({extra_autorizadas:+b.dataset.n}).eq('id',b.dataset.id);toast(r.error?r.error.message:'Horas extra autorizadas. Genera el horario de nuevo para aplicarlas.');await load()
-    }else if(a==='askx'){const r=await sb.rpc('request_extra_hours',{p_n:+$('#xh').value||0});toast(r.error?r.error.message:'Solicitud enviada a Dirección.');await load()
+      const r=await sb.from('teachers').update({tipo:$('#htp').value==='administrativo'?'administrativo':'docente',turno:$('#htp').value==='administrativo'?'Ambos':undefined,discipline_id:cm[0]||null,esp_discipline_id:ce[0]||null,disciplinas_extra:[...cm.slice(1),...ce.slice(1)],nombramiento:$('#hn').value||null,horas_base:base,max_frente:maxf,extra_autorizadas:ex}).eq('id',ui.hedit);
+      toast(r.error?es(r.error.message):'Datos guardados. Genera el horario de nuevo para aplicarlos.');if(!r.error)ui.hedit=null;await load()
+    }else if(a==='hok'){const r=await sb.from('teachers').update({extra_autorizadas:+b.dataset.n}).eq('id',b.dataset.id);toast(r.error?es(r.error.message):'Horas extra autorizadas. Genera el horario de nuevo para aplicarlas.');await load()
+    }else if(a==='askx'){const r=await sb.rpc('request_extra_hours',{p_n:+$('#xh').value||0});toast(r.error?es(r.error.message):'Solicitud enviada a Dirección.');await load()
     }else if(a==='tday'){ui.day=+b.dataset.v;render()
     }else if(a==='goto'){go(b.dataset)
     }else if(a==='mfaon'){
@@ -823,7 +867,7 @@ document.addEventListener('click',async ev=>{
     }else if(a==='apT'||a==='apA'){
       const adm=a==='apA';if(adm&&!confirm('Un administrador puede cambiar todo en tu escuela. ¿Seguro?'))return;
       const r=await sb.rpc('approve_request',{p_id:b.dataset.id,p_rol:adm?'admin':'teacher',p_turno:b.dataset.t});
-      toast(r.error?r.error.message:(r.data==='ok'?'Listo: ya tiene acceso.':r.data));await load()
+      toast(r.error?es(r.error.message):(r.data==='ok'?'Listo: ya tiene acceso.':r.data));await load()
     }else if(a==='rej'){await sb.from('access_requests').delete().eq('id',b.dataset.id);await load()
     }else if(a==='newcode'){const r=await sb.rpc('invite',{p_email:b.dataset.e,p_turno:b.dataset.t,p_rol:b.dataset.r});if(r.error)toast(r.error.message);else ui.invite={e:b.dataset.e,c:r.data};await load()
     }else if(a==='advance'){
@@ -835,27 +879,62 @@ document.addEventListener('click',async ev=>{
       await sb.from('schedule').delete().eq('school_id',sid);await sb.from('group_subjects').delete().eq('school_id',sid);
       S.ciclo=S.ciclo==='par'?'impar':'par';await sb.from('schools').update({ciclo:S.ciclo}).eq('id',sid);
       toast('Ciclo avanzado. Agrega los grupos nuevos de 1.er semestre y genera el horario.');await load()}
-  }catch(e){ui.msg={ok:0,t:'Error de conexión: '+e.message};render()}
+  }catch(e){ui.msg={ok:0,t:'Error de conexión: '+es(e.message)};render()}
 },true);
 let idle;const bump=()=>{clearTimeout(idle);idle=setTimeout(async()=>{if(S.sess){await sb.auth.signOut();S.sess=null;S.prof=null;ui.msg={ok:0,t:'Sesión cerrada por inactividad.'};render()}},15*60*1000)};
 ['click','keydown','touchstart'].forEach(e=>document.addEventListener(e,bump));bump();
 sb.auth.onAuthStateChange(ev=>{if(ev==='PASSWORD_RECOVERY'){ui.rec=true;S.sess=null;render()}});
-/* ---------- MEJORAS: clave del plantel, ver contraseña, checklist, estilo ---------- */
-let rcT;
-function fillSel(id,list,empty,hid,none){const s=document.getElementById(id);if(!s)return;const cur=s.value;s.innerHTML=`<option value="">${list.length?empty:'—'}</option>`+list.map(d=>`<option value="${d.id}">${esc(d.nombre)}</option>`).join('');if(list.some(d=>d.id===cur))s.value=cur;const h=document.getElementById(hid);if(h)h.textContent=list.length?'':none}
-function refreshDisc(v){clearTimeout(rcT);const c=String(v||'').trim();
-  rcT=setTimeout(async()=>{const st=document.getElementById('rcs');if(c.length<4){regDisc=[];fillSel('rd',[],'','rdh','Escribe la clave del plantel en el paso 1 y aquí aparecerán las opciones.');fillSel('re',[],'','reh','Escribe la clave del plantel en el paso 1 y aquí aparecerán las opciones.');if(st)st.textContent='';return}
+/* ---------- Registro, contraseña, pie de página y logo ---------- */
+let rcT,pubT;
+function setDiscBox(){const b=document.getElementById('discbox');if(b)b.innerHTML=discHTML()}
+function drawFoot(){const f=document.getElementById('foot');if(!f)return;
+  const out=!U(),pub=ui.pub,typed=!!ui.pubQ;
+  const nm=out&&typed?(pub?pub.nombre:''):(S.school||'');
+  const lg=out&&typed?(pub?pub.logo_url:''):(S.logoUrl||S.logo||'');
+  f.innerHTML='<div class="bf-l"><img src="planify-logo.png" alt="Planify"></div>'+((nm||lg)?'<div class="bf-r">'+(lg?'<img src="'+esc(lg)+'" alt="Logo de '+esc(nm||'la escuela')+'">':'')+(nm?'<span>'+esc(nm)+'</span>':'')+'</div>':'')}
+function pubLookup(v){clearTimeout(pubT);const c=String(v||'').trim().toUpperCase();ui.pubQ=c.length>=4;
+  if(!ui.pubQ){ui.pub=null;drawFoot();return}
+  pubT=setTimeout(async()=>{let row=null;try{const r=await sb.rpc('school_public',{p_cct:c});row=Array.isArray(r.data)?r.data[0]:r.data}catch(e){}
+    const cur=String((document.getElementById('rc')||document.getElementById('lc')||{}).value||'').trim().toUpperCase();if(cur!==c)return;
+    ui.pub=row&&row.nombre?{cct:c,nombre:row.nombre,logo_url:row.logo_url||''}:null;
+    const st=document.getElementById('rcs');if(st&&regDisc.length)st.textContent=ui.pub?'Plantel encontrado: '+ui.pub.nombre:'Plantel encontrado.';
+    drawFoot()},350)}
+function refreshDisc(v){clearTimeout(rcT);const c=String(v||'').trim();pubLookup(c);
+  rcT=setTimeout(async()=>{const st=document.getElementById('rcs');
+    if(c.length<4){regDisc=[];ui.regVals=[];ui.regEsp='';ui.regCnt=0;setDiscBox();if(st)st.textContent='';return}
     if(st)st.textContent='Buscando tu plantel…';
-    const dl=await fetchDisc(c);if(String(document.getElementById('rc')?.value||'').trim()!==c)return;regDisc=dl;
-    fillSel('rd',dl.filter(d=>!d.usa_especialidad),'No doy materias, o elige una','rdh','Tu escuela aún no creó disciplinas de materias.');
-    fillSel('re',dl.filter(d=>d.usa_especialidad),'No doy especialidad, o elige una','reh','Tu escuela aún no creó especialidades.');
-    if(st)st.textContent=dl.length?'✅ Plantel encontrado: '+dl.length+' disciplina(s) disponibles.':(c.length>=8?'No encontramos disciplinas con esa clave. Revisa que esté bien escrita o pide a Dirección que las cree.':'')},350)}
+    const dl=await fetchDisc(c);if(String((document.getElementById('rc')||{}).value||'').trim()!==c)return;
+    regDisc=dl;if(ui.regCct!==c.toUpperCase()){ui.regVals=[];ui.regEsp='';ui.regCnt=0;ui.regCct=c.toUpperCase()}
+    setDiscBox();
+    if(st)st.textContent=dl.length?(ui.pub&&ui.pub.nombre?'Plantel encontrado: '+ui.pub.nombre:'Plantel encontrado: '+dl.length+' disciplina(s) disponibles.'):(c.length>=8?'No encontramos disciplinas con esa clave. Revisa que esté bien escrita o pide a Dirección que las cree.':'')},350)}
+function syncTipo(){const t=document.getElementById('rtipo'),r=document.getElementById('rt'),n=document.getElementById('rtn');if(!t||!r)return;const adm=t.value==='administrativo';
+  if(adm){if(!r.dataset.forced){r.dataset.prev=r.value;r.dataset.forced='1'}r.value='Ambos';r.disabled=true}
+  else{r.disabled=false;if(r.dataset.forced){r.value=r.dataset.prev&&r.dataset.prev!=='Ambos'?r.dataset.prev:'Matutino';r.dataset.forced=''}}
+  if(n)n.textContent=adm?'Un docente administrativo solo puede tener un grupo durante todo el semestre, de cualquier turno.':'Un docente puede tener varios grupos.'}
 function enhance(){
   document.querySelectorAll('input[type=password]').forEach(i=>{if(i.parentElement.classList.contains('pwwrap'))return;const f=document.activeElement===i,w=document.createElement('div');w.className='pwwrap';i.parentNode.insertBefore(w,i);w.appendChild(i);
-    const b=document.createElement('button');b.type='button';b.className='pwtog';b.setAttribute('aria-label','Mostrar contraseña');b.setAttribute('aria-pressed','false');b.textContent='👁️ Ver';w.appendChild(b);if(f)i.focus()});
-  [['rp','pwl-rp'],['np','pwl-np']].forEach(([i,l])=>{const e=document.getElementById(i),o=document.getElementById(l);if(e&&o)o.outerHTML=pwList(l,e.value)})}
-document.addEventListener('click',ev=>{const b=ev.target.closest('.pwtog');if(!b)return;ev.preventDefault();const i=b.parentElement.querySelector('input'),show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'🙈 Ocultar':'👁️ Ver';b.setAttribute('aria-pressed',show?'true':'false');b.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña')});
-document.addEventListener('input',ev=>{const t=ev.target;if(t.id==='rc')refreshDisc(t.value);else if(t.id==='rp'||t.id==='np'){const o=document.getElementById(t.id==='rp'?'pwl-rp':'pwl-np');if(o)o.outerHTML=pwList(o.id,t.value)}});
-const _r2=render;render=function(){_r2();enhance();if(!ui.reg&&!U()){}};
+    const b=document.createElement('button');b.type='button';b.className='pwtog';b.setAttribute('aria-label','Mostrar contraseña');b.setAttribute('aria-pressed','false');b.textContent='Ver';w.appendChild(b);if(f)i.focus()});
+  [['rp','pwl-rp'],['np','pwl-np']].forEach(([i,l])=>{const e=document.getElementById(i),o=document.getElementById(l);if(e&&o)o.outerHTML=pwList(l,e.value)});
+  syncTipo()}
+document.addEventListener('click',ev=>{const b=ev.target.closest('.pwtog');if(!b)return;ev.preventDefault();const i=b.parentElement.querySelector('input'),show=i.type==='password';i.type=show?'text':'password';b.textContent=show?'Ocultar':'Ver';b.setAttribute('aria-pressed',show?'true':'false');b.setAttribute('aria-label',show?'Ocultar contraseña':'Mostrar contraseña')});
+document.addEventListener('input',ev=>{const t=ev.target;
+  if(t.id==='rc')refreshDisc(t.value);else if(t.id==='lc')pubLookup(t.value);
+  else if(t.id==='rp'||t.id==='np'){const o=document.getElementById(t.id==='rp'?'pwl-rp':'pwl-np');if(o)o.outerHTML=pwList(o.id,t.value)}});
+document.addEventListener('change',ev=>{const t=ev.target;
+  if(t.id==='rcnt'){ui.regCnt=+t.value||0;setDiscBox()}
+  else if(t.classList&&t.classList.contains('rdsel')){(ui.regVals=ui.regVals||[])[+t.dataset.i]=t.value}
+  else if(t.id==='re')ui.regEsp=t.value;
+  else if(t.id==='rtipo')syncTipo()});
+/* logo de la escuela: se guarda también como archivo para poder usarlo en correos y en la pantalla de inicio */
+async function uploadLogo(dataUrl){try{if(!S.prof||!S.prof.school_id||!dataUrl||dataUrl.indexOf('base64,')<0)return;
+  const bin=atob(dataUrl.split('base64,')[1]),u8=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u8[i]=bin.charCodeAt(i);
+  const path=S.prof.school_id+'/logo.png',up=await sb.storage.from('logos').upload(path,new Blob([u8],{type:'image/png'}),{upsert:true,contentType:'image/png',cacheControl:'3600'});
+  if(up.error)return;
+  const url=sb.storage.from('logos').getPublicUrl(path).data.publicUrl+'?v='+Date.now();
+  const r=await sb.from('schools').update({logo_url:url}).eq('id',S.prof.school_id);if(r.error)return;
+  S.logoUrl=url;render();syncMeta()}catch(e){}}
+async function syncMeta(){try{const u=(await sb.auth.getUser()).data.user;if(!u)return;const m=u.user_metadata||{},w={escuela:S.school||'',escuela_logo:S.logoUrl||''};
+  if((m.escuela||'')===w.escuela&&(m.escuela_logo||'')===w.escuela_logo)return;await sb.auth.updateUser({data:w})}catch(e){}}
+const _r2=render;render=function(){_r2();enhance();drawFoot()};
 boot();
 afterAuth();
