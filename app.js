@@ -209,7 +209,7 @@ function vSchool(){
     <div class="row"><div><div class="big">${rows.length-bad} de ${rows.length}</div><small>grupos con maestro</small></div>${bad?chip('bad',bad+' sin cubrir'):chip('ok','Todo cubierto')}</div></div>
     <div class="card"><div class="list">${rows.map(line).join('')}</div></div>
     <div class="card"><h3>Sala de maestros (${free.length})</h3><div class="subs">${free.length?free.map(t=>`<span class="chip ${stat(t.id)==='ok'?'info':'warn'}">${esc(t.name)}${stat(t.id)==='ok'?'':' · junta'}</span>`).join(''):'<small>Nadie libre esta hora.</small>'}</div></div>
-    ${S.makeup.length?`<div class="card"><h3>Clases por reponer</h3><div class="list">${S.makeup.map(m=>`<div class="li"><div><b>${esc(m.g)}</b> · ${esc(m.s)}<br><small>${esc(tname(m.t))}</small></div>${chip('warn','Pendiente')}</div>`).join('')}</div></div>`:''}`;
+    ${S.makeup.length?`<div class="card"><h3>Clases por reponer</h3><div class="list">${S.makeup.map(m=>`<div class="li"><div><b>${esc(m.g)}</b> · ${esc(m.s)}<br><small>${esc(tname(m.t))}</small></div><div class="row">${chip('warn','Pendiente')}${isAdmin()&&m.id?`<button class="btn small" data-act="mkdone" data-id="${m.id}">Ya se repuso</button>`:''}</div></div>`).join('')}</div></div>`:''}`;
 }
 function vTable(){
   const kind=ui.kind,opts=kind==='g'?S.groups.map(g=>[g,'Grupo '+g]):S.teachers.map(t=>[t.id,t.name]);
@@ -653,10 +653,11 @@ const _vl=vLogin;
 vLogin=function(){return ui.mfaLogin?MFAFORM():ui.rec?`<div class="card hero login"><div class="logo"><img class="biglogo" src="planify-logo.png" alt="Planify"><b>Nueva contraseña</b></div>${ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:''}<div class="field"><label for="np">Escribe tu nueva contraseña</label><input type="password" id="np" autocomplete="new-password"><small>Tu contraseña debe tener:</small>${pwList('pwl-np','')}</div><button class="btn primary" data-act="setpw">Guardar contraseña</button></div>`:_vl()};
 async function load(){
   const adm=S.prof&&S.prof.rol==='admin';
-  const [t,g,s,st,al,sp,sm,cat,gs,dis,asg]=await Promise.all([sb.from('teachers').select('*'),sb.from('groups').select('*'),sb.from('schedule').select('*'),sb.from('status').select('*'),adm?sb.from('access_requests').select('*').order('created_at'):null,sb.from('specialties').select('*'),sb.from('submodules').select('*'),sb.from('semester_subjects').select('*'),sb.from('group_subjects').select('*'),sb.from('disciplines').select('*').order('nombre'),sb.from('assignments').select('*')]);
+  const [t,g,s,st,al,sp,sm,cat,gs,dis,asg,mk]=await Promise.all([sb.from('teachers').select('*'),sb.from('groups').select('*'),sb.from('schedule').select('*'),sb.from('status').select('*'),adm?sb.from('access_requests').select('*').order('created_at'):null,sb.from('specialties').select('*'),sb.from('submodules').select('*'),sb.from('semester_subjects').select('*'),sb.from('group_subjects').select('*'),sb.from('disciplines').select('*').order('nombre'),sb.from('assignments').select('*'),sb.from('makeups').select('*').order('created_at')]);
   S.teachers=(t.data||[]).filter(x=>x.rol!=='admin').map(x=>({id:x.id,name:x.nombre,subjects:x.materias||[],turno:x.turno,prefs:x.prefs||[],nomb:x.nombramiento,base:x.horas_base,maxf:x.max_frente,exs:x.extra_solicitadas||0,exa:x.extra_autorizadas||0,disc:x.discipline_id,esp:x.esp_discipline_id,extra:x.disciplinas_extra||[],adm:x.tipo==='administrativo'}));
   S.teachers.forEach(t=>{if(t.adm)t.turno='Ambos'});
   S.users=S.teachers;S.admins=(t.data||[]).filter(x=>x.rol==='admin').map(x=>({id:x.id,name:x.nombre,uid:x.user_id}));S.gt={};S.gsem={};S.gspec={};S.gtutor={};(g.data||[]).forEach(x=>{S.gt[x.nombre]=x.turno;S.gsem[x.nombre]=x.semestre;S.gspec[x.nombre]=x.specialty_id;S.gtutor[x.nombre]=x.tutor_id});S.specs=(sp&&sp.data||[]).map(x=>({id:x.id,n:x.nombre}));S.sm=(sm&&sm.data||[]).map(x=>({id:x.id,spec:x.specialty_id,sem:x.semestre,n:x.nombre,h:x.horas,disc:x.discipline_id}));S.catalog=(cat&&cat.data||[]).map(x=>({id:x.id,sem:x.semestre,n:x.nombre,h:x.horas,disc:x.discipline_id,sp:x.specialty_id}));S.disc=(dis&&dis.data||[]).map(x=>({id:x.id,n:x.nombre,esp:!!x.usa_especialidad}));S.gsub={};(gs&&gs.data||[]).forEach(x=>(S.gsub[x.grupo]=S.gsub[x.grupo]||[]).push({id:x.id,n:x.nombre,h:x.horas}));S.groups=Object.keys(S.gt).sort();S.requests=al&&al.data||[];S.allowed=[];
+  S.makeup=(mk&&mk.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id}));
   S.assign=(asg&&asg.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,h:x.horas}));
   S.schedule=(s.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,d:x.dia,p:x.hora}));
   S.status={};(st.data||[]).forEach(x=>S.status[x.dia+'|'+x.hora+'|'+x.teacher_id]=x.estado);
@@ -695,7 +696,7 @@ async function afterAuth(cct){if(ui.rec||location.hash.includes('type=recovery')
   try{const {data:fl}=await sb.auth.mfa.listFactors();S.mfa=((fl&&fl.totp)||[]).filter(f=>f.status==='verified')}catch(e){S.mfa=[]}
   ui.msg=null;ui.tab='me';seen=new Set();subscribe();await load();
 }
-const DBACTS=['asgSuggest','asgClear','addD','delD','login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx'];
+const DBACTS=['asgSuggest','asgClear','addD','delD','login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx','mkdone'];
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!DBACTS.includes(a))return;
   ev.stopPropagation();if(a!=='delT'&&a!=='delG'&&a!=='advance'&&a!=='delD'&&a!=='asgClear')ui.confirm=null;
@@ -745,16 +746,14 @@ document.addEventListener('click',async ev=>{
       S.status[S.clock.d+'|'+S.clock.p+'|'+b.dataset.t]=b.dataset.v;render();
       await sb.from('status').upsert({teacher_id:b.dataset.t,dia:S.clock.d,hora:S.clock.p,estado:b.dataset.v});
     }else if(a==='acc'){
-      const before=S.schedule.map(x=>({...x}));acceptOffer(b.dataset.key);
-      const ups=S.schedule.filter(x=>{const o=before.find(y=>y.id===x.id);return o&&(o.d!==x.d||o.p!==x.p)});
-      const gone=before.filter(o=>!S.schedule.some(x=>x.id===o.id));
-      render();
-      await Promise.all([...ups.map(x=>sb.from('schedule').update({dia:x.d,hora:x.p}).eq('id',x.id)),...gone.map(o=>sb.from('schedule').delete().eq('id',o.id))]);
+      const o=offers().find(x=>x.key===b.dataset.key);if(!o)return;
+      const r=await sb.rpc('accept_cover',{p_grupo:o.g,p_dia:S.clock.d,p_hora:S.clock.p,p_de_dia:o.e.d,p_de_hora:o.e.p});
+      toast(r.error?es(r.error.message):(r.data==='ok'?'Listo: adelantaste '+o.e.s+' con '+o.g+'. Esa hora queda libre en tu horario.':r.data));
       await load();
     }else if(a==='gen'){
       if(!regen()){render();return}
       const rows=S.schedule.map(x=>({grupo:x.g,materia:x.s,teacher_id:x.t,dia:x.d,hora:x.p,school_id:S.prof.school_id}));
-      await sb.from('schedule').delete().not('id','is',null);
+      await sb.from('schedule').delete().not('id','is',null);await sb.from('makeups').delete().not('id','is',null);
       if(rows.length){const r=await sb.from('schedule').insert(rows);if(r.error)ui.msg={ok:0,t:'Error al guardar: '+es(r.error.message)}}
       await load();
     }else if(a==='delT'){
@@ -850,6 +849,7 @@ document.addEventListener('click',async ev=>{
       toast(r.error?es(r.error.message):'Datos guardados. Genera el horario de nuevo para aplicarlos.');if(!r.error)ui.hedit=null;await load()
     }else if(a==='hok'){const r=await sb.from('teachers').update({extra_autorizadas:+b.dataset.n}).eq('id',b.dataset.id);toast(r.error?es(r.error.message):'Horas extra autorizadas. Genera el horario de nuevo para aplicarlas.');await load()
     }else if(a==='askx'){const r=await sb.rpc('request_extra_hours',{p_n:+$('#xh').value||0});toast(r.error?es(r.error.message):'Solicitud enviada a Dirección.');await load()
+    }else if(a==='mkdone'){await sb.from('makeups').delete().eq('id',b.dataset.id);await load()
     }else if(a==='tday'){ui.day=+b.dataset.v;render()
     }else if(a==='goto'){go(b.dataset)
     }else if(a==='mfaon'){
