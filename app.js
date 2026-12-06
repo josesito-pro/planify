@@ -1,5 +1,5 @@
 const DAYS=['Lun','Mar','Mié','Jue','Vie'],DAYS_FULL=['Lunes','Martes','Miércoles','Jueves','Viernes'];
-const TZ='America/Monterrey';
+const TZ='America/Mexico_City';
 const PER=10,TIMES=new Array(20).fill(''),ENDS=new Array(20).fill(''),REC={M:'',V:''},P=20,KEY='relevo.v2';
 let CFG={M:{ini:'07:00',dur:50,n:8,rec:3,recDur:30},V:{ini:'14:10',dur:50,n:0,rec:3,recDur:30},periodo:'',perI:'',perP:''};
 const hm=m=>String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0'),mmn=t=>{const [h,m]=t.split(':').map(Number);return h*60+m};
@@ -14,7 +14,8 @@ function generate(st){st._err='';st._am=null;if(st.assign){st._am={};st.assign.f
 const capOf=t=>{const b=t.maxf||t.base;return b?b+(t.exa||0):null};
 const nombLabel=t=>({medio:'Medio tiempo · 20 h',tres:'Tres cuartos de tiempo · 30 h',tc:'Tiempo completo · 40 h',asig:'Por horas de asignatura'})[t.nomb]||'Nombramiento sin definir';
 const baseFor=(st,g)=>{const cat=(st.catalog||[]).filter(x=>x.sem===(st.gsem||{})[g]&&(!x.sp||x.sp===(st.gspec||{})[g]));return [...(cat.length?cat.map(x=>({n:x.n,h:x.h})):st.subjects),...(st.sm||[]).filter(x=>x.spec&&x.spec===(st.gspec||{})[g]&&x.sem===(st.gsem||{})[g]).map(x=>({n:x.n,h:x.h}))]};
-const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>({n:x.n,h:x.h})):baseFor(st,g);if((st.gtutor||{})[g]&&!L.some(x=>x.n==='Tutoría'))L.push({n:'Tutoría',h:1});return L};function gen1(st,seed){const GT=st.gt||{};st._w=[];
+const rankSubs=(st,g,L)=>{const r=x=>x.n==='Tutoría'?1:((st.sm||[]).some(m=>m.n===x.n&&m.spec&&m.spec===(st.gspec||{})[g])?2:0);return L.map((x,i)=>[x,i]).sort((a,b)=>r(a[0])-r(b[0])||a[1]-b[1]).map(x=>x[0])};
+const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>({n:x.n,h:x.h})):baseFor(st,g);if((st.gtutor||{})[g]&&!L.some(x=>x.n==='Tutoría'))L.push({n:'Tutoría',h:1});return rankSubs(st,g,L)};function gen1(st,seed){const GT=st.gt||{};st._w=[];
   const rnd=seeded(seed*7919),load={};st.teachers.forEach(t=>load[t.id]=0);const jobs=[];
   const auto=[];st._miss={};const admG={},admOk=(t,g)=>(!t.adm||!admG[t.id]||admG[t.id]===g),admSet=(id,g)=>{const t=st.teachers.find(x=>x.id===id);if(t&&t.adm&&!admG[id])admG[id]=g};
   for(const g of st.groups)for(const s of subsFor(st,g)){
@@ -32,7 +33,7 @@ const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>(
     let el=st._elig?st._elig(g,sn):null;
     if(el)el=el.filter(t=>admOk(t,g));
     if(!el||!el.length)el=st.teachers.filter(t=>(t.subjects||[]).includes(sn)&&(!GT[g]||!t.turno||t.turno==='Ambos'||t.turno===GT[g])&&admOk(t,g));
-    if(!el.length){(st._miss[sn]=st._miss[sn]||[]).push(g);continue}
+    if(!el.length){(st._miss[sn]=st._miss[sn]||[]).push(g);jobs.push({g,s:sn,t:null,h});continue}
     const cp=t=>capOf(t)||40,ok=el.filter(t=>!capOf(t)||load[t.id]+h<=capOf(t));
     if(!ok.length)st._w.push(g+' · '+sn);
     let pool=ok.length?ok:el;const so=pool.filter(t=>st._solo?st._solo(t,g,sn):true);if(so.length)pool=so;
@@ -41,17 +42,17 @@ const subsFor=(st,g)=>{const own=(st.gsub||{})[g],L=own&&own.length?own.map(x=>(
     admSet(ch.id,g);load[ch.id]+=h;jobs.push({g,s:sn,t:ch.id,h});
   }
   st.teachers.forEach(t=>{if(capOf(t)&&load[t.id]>capOf(t))st._w.push(t.name+' rebasa su tope')});
-  jobs.sort((a,b)=>load[b.t]-load[a.t]||rnd()-.5);
+  jobs.sort((a,b)=>(load[b.t]||0)-(load[a.t]||0)||rnd()-.5);
   const gb=new Set,tb=new Set,sd={},td={},out=[];
   for(const j of jobs)for(let k=0;k<j.h;k++){
     let best=null,bs=1e9;
     for(let d=0;d<5;d++)for(let p=(GT[j.g]==='Vespertino'?PER:0);p<(GT[j.g]==='Vespertino'?2*PER:PER);p++){if(!valid(p))continue;
-      if(gb.has(j.g+'|'+d+'|'+p)||tb.has(j.t+'|'+d+'|'+p))continue;
-      const sc=(sd[j.g+'|'+j.s+'|'+d]||0)*100+(td[j.t+'|'+d]||0)*3+rnd()*8+p*.6;if(sc<bs){bs=sc;best=[d,p]}
+      if(gb.has(j.g+'|'+d+'|'+p)||(j.t&&tb.has(j.t+'|'+d+'|'+p)))continue;
+      const sc=(sd[j.g+'|'+j.s+'|'+d]||0)*100+(j.t?(td[j.t+'|'+d]||0):0)*3+rnd()*8+p*.6;if(sc<bs){bs=sc;best=[d,p]}
     }
     if(!best){const tn=(st.teachers.find(x=>x.id===j.t)||{}).name||'un maestro';st._err='No hay hora libre para colocar "'+j.s+'" del grupo '+j.g+' con '+tn+'. Casi siempre significa que hay más horas de clase que horas disponibles para ese maestro: asigna más maestros a esa materia o reduce horas.';return null}
-    const [d,p]=best;gb.add(j.g+'|'+d+'|'+p);tb.add(j.t+'|'+d+'|'+p);
-    sd[j.g+'|'+j.s+'|'+d]=(sd[j.g+'|'+j.s+'|'+d]||0)+1;td[j.t+'|'+d]=(td[j.t+'|'+d]||0)+1;
+    const [d,p]=best;gb.add(j.g+'|'+d+'|'+p);if(j.t)tb.add(j.t+'|'+d+'|'+p);
+    sd[j.g+'|'+j.s+'|'+d]=(sd[j.g+'|'+j.s+'|'+d]||0)+1;if(j.t)td[j.t+'|'+d]=(td[j.t+'|'+d]||0)+1;
     out.push({g:j.g,s:j.s,t:j.t,d,p});
   }
   return out;
@@ -72,15 +73,15 @@ let S=(function(){let l={};try{l=JSON.parse(localStorage.getItem('planify.v1'))|
 let ui={tab:'me',kind:'g',sel:'',msg:null,confirm:null,off:false,reg:false};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const tname=id=>(S.teachers.find(t=>t.id===id)||{name:'?'}).name;
+const tname=id=>id?(S.teachers.find(t=>t.id===id)||{name:''}).name:'';
 const at=(g,d,p)=>S.schedule.find(e=>e.g===g&&e.d===d&&e.p===p);
-const tat=(t,d,p)=>S.schedule.find(e=>e.t===t&&e.d===d&&e.p===p);
+const tat=(t,d,p)=>t?S.schedule.find(e=>e.t===t&&e.d===d&&e.p===p):undefined;
 const stat=t=>S.status[S.clock.d+'|'+S.clock.p+'|'+t]||'ok';
 const hoursOf=t=>S.schedule.filter(e=>e.t===t).length;
 const U=()=>S.sess&&S.prof?{name:S.prof.name,role:S.prof.rol,tid:S.prof.rol==='admin'?null:S.prof.id}:null;
 const isAdmin=()=>{const u=U();return !!u&&u.role==='admin'};
 const meId=()=>{const u=U();return u&&u.tid?u.tid:(u&&u.role==='admin'?'':S.me)};
-function groupState(g){const {d,p}=S.clock,e=at(g,d,p);if(S.gt[g]&&S.gt[g]!==turnoP(p))return{k:'off'};if(!e)return{k:'free'};const s=stat(e.t);return{k:s==='ok'?'ok':s,e}}
+function groupState(g){const {d,p}=S.clock,e=at(g,d,p);if(S.gt[g]&&S.gt[g]!==turnoP(p))return{k:'off'};if(!e)return{k:'free'};if(!e.t)return{k:'nt',e};const s=stat(e.t);return{k:s==='ok'?'ok':s,e}}
 function offers(){
   const {d,p}=S.clock,out=[];
   for(const g of S.groups){
@@ -108,7 +109,7 @@ function regen(){
   const r=generate(S);
   if(r){S.schedule=r;S.makeup=[];S.status={};S.declined={};const h=S.teachers.map(t=>hoursOf(t.id));
     ui.msg={ok:1,t:'Horario generado sin choques. Carga por maestro: de '+Math.min(...h)+' a '+Math.max(...h)+' horas a la semana.'+(S._w&&S._w.length?' Ojo: '+S._w.length+' asignación(es) superan el límite de horas de algún maestro; revisa Maestros › Horas.':'')};
-    const ms=Object.entries(S._miss||{});if(ms.length)ui.msg={ok:0,t:'Horario generado, pero sin maestro disponible para: '+ms.map(([n,gs])=>n+' ('+gs.join(', ')+')').join('; ')+'. Agrega o aprueba maestros con esa disciplina y turno, o fija uno en Configurar › 5 · Asignar.'}}
+    const ms=Object.entries(S._miss||{});if(ms.length)ui.msg={ok:0,t:'Horario generado, pero sin maestro disponible para: '+ms.map(([n,gs])=>n+' ('+gs.join(', ')+')').join('; ')+'. Esas materias aparecen en el horario con el nombre del maestro en blanco. Agrega o aprueba maestros con esa disciplina y turno, o fija uno en Configurar › 5 · Asignar.'}}
   else ui.msg={ok:0,t:(S._err||'No se pudo repartir sin choques.')+' Además revisa que las horas no pasen de '+(DAYS.length*CFG.M.n)+' por grupo y que cada turno tenga horas en Jornada y receso.'};
   save();return !!r;
 }
@@ -151,12 +152,17 @@ function vLogin(){
     <div class="field"><label for="lp">3. Tu contraseña</label><input type="password" id="lp" autocomplete="current-password"></div>
     <button class="btn primary big" data-act="login">Entrar</button><div class="or">o</div><button class="btn" data-act="toreg">Soy nuevo: pedir mi acceso</button><button class="btn ghost" data-act="forgot">Olvidé mi contraseña</button></div>`;
 }
-function vClock(){
-  const {d,p}=S.clock;
-  return `<div class="clock"><div class="clock-main">
-    <div class="clock-now"><span class="mono">${DAYS[d]} ${TIMES[p]}</span><small>${p%PER+1}ª hora · ${turnoP(p)} · hora local</small></div></div>
-    ${ui.off?'<div class="off">Fuera de horario de clases. Se muestra la última hora.</div>':''}</div>`;
+function nowParts(){
+  const f=new Intl.DateTimeFormat('es-MX',{timeZone:TZ,weekday:'long',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date()),g=k=>(f.find(x=>x.type===k)||{}).value||'';
+  const w=g('weekday');return{day:w.charAt(0).toUpperCase()+w.slice(1),hm:g('hour')+':'+g('minute')};
 }
+function vClock(){
+  const {p}=S.clock,n=nowParts();
+  return `<div class="clock"><div class="clock-main">
+    <div class="clock-now"><span class="mono" id="clk">${n.day} ${n.hm}</span><small>${ui.off?'Fuera de horario de clases':(p%PER+1)+'ª hora · '+turnoP(p)} · hora de la Ciudad de México</small></div></div>
+    ${ui.off?'<div class="off">Fuera de horario de clases. Se muestra la última hora de clase.</div>':''}</div>`;
+}
+setInterval(()=>{const el=document.getElementById('clk');if(el){const n=nowParts();el.textContent=n.day+' '+n.hm}},5000);
 function vAlert(){
   const t=meId(),mine=offers().filter(o=>o.t===t);if(!mine.length)return '';
   const o=mine[0];
@@ -196,6 +202,7 @@ function vSchool(){
   const {d,p}=S.clock,rows=S.groups.map(g=>({g,st:groupState(g)})).filter(r=>r.st.k!=='off'),bad=rows.filter(r=>r.st.k!=='ok').length,free=S.teachers.filter(t=>!tat(t.id,d,p)&&covers(t,p));
   const line=r=>{const st=r.st,n=offers().filter(o=>o.g===r.g).length;
     if(st.k==='ok')return `<div class="li"><div><b>${esc(r.g)}</b> · ${esc(st.e.s)}<br><small>${esc(tname(st.e.t))}</small></div>${chip('ok','En clase')}</div>`;
+    if(st.k==='nt')return `<div class="li"><div><b>${esc(r.g)}</b> · ${esc(st.e.s)}<br><small>Materia sin maestro asignado · ${n} maestro(s) con aviso de cobertura</small></div>${chip('bad','Sin maestro')}</div>`;
     if(st.k==='free')return `<div class="li"><div><b>${esc(r.g)}</b> · sin clase asignada<br><small>${n} maestro(s) con aviso de cobertura</small></div>${chip('bad','Sin maestro')}</div>`;
     return `<div class="li"><div><b>${esc(r.g)}</b> · ${esc(st.e.s)}<br><small>${esc(tname(st.e.t))} ${st.k==='meeting'?'está en junta':'no asistirá'} · ${n} maestro(s) avisados</small></div>${chip('bad','Sin maestro')}</div>`};
   return `${pasos()}${emptyLive()}<div class="card"><div class="row"><div><h2>En vivo</h2><small>Grupos con o sin maestro en este momento.</small></div><small class="mono">${DAYS[d]} ${TIMES[p]}</small></div>
@@ -469,7 +476,7 @@ function misPref(){
 }
 function groupEditor(){
   const g=ui.gedit;if(!g||!S.groups.includes(g))return '';
-  const own=S.gsub[g]||[],L=own.length?own:baseFor(S,g),tut=S.gtutor[g];
+  const own=S.gsub[g]||[],L=rankSubs(S,g,own.length?own:baseFor(S,g)),tut=S.gtutor[g];
   return `<div class="card hero"><div class="row"><h3>Materias y tutor de ${esc(g)}</h3><button class="btn small ghost" data-act="gclose">Cerrar</button></div>
   <small>${own.length?'Este grupo tiene su propia lista.':'Ahora usa la lista base de su semestre. Agrega una asignatura o toca "Personalizar" para editarla.'}</small>
   <div class="field"><label for="gtu">Tutor del grupo (opcional)</label><select id="gtu" class="f"><option value="">Sin tutor</option>${S.teachers.map(t=>`<option value="${t.id}"${tut===t.id?' selected':''}>${esc(t.name)}</option>`).join('')}</select><small>Con tutor, la hora de Tutoría (1 h) se agrega sola con su nombre.</small></div>
@@ -544,7 +551,8 @@ function printSheets(list){
   const pages=list.map(g=>{
     const sh=S.gt[g]==='Vespertino'?'V':'M',sub={},rows=[];
     S.schedule.filter(e=>e.g===g).forEach(e=>{const o=sub[e.s]||(sub[e.s]={h:0,t:new Set()});o.h++;o.t.add(tname(e.t))});
-    const sum=Object.entries(sub).map(([n,o])=>[n,o.h,[...o.t].join(' / ')]);
+    const rk=n=>n==='Tutoría'?1:(S.sm.some(m=>m.n===n&&m.spec&&m.spec===S.gspec[g])?2:0);
+    const sum=Object.entries(sub).map(([n,o])=>[n,o.h,[...o.t].filter(Boolean).join(' / ')]).sort((a,b)=>rk(a[0])-rk(b[0]));
     shiftIdx(sh).forEach(p=>{rows.push({p});if(isRecAfter(p))rows.push({rec:RC(p)})});
     const sc=r=>r?`<td class="a">${esc(r[0])}</td><td>${r[1]}</td><td class="a">${esc(r[2])}</td>`:'<td></td><td></td><td></td>';
     let body='';
