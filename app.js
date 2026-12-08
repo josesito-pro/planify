@@ -407,13 +407,13 @@ function vMe(){
   if(!valid(p+1)||p+1>=P)nx='Fin de la jornada de hoy.';
   else{const x=tat(t.id,d,p+1);nx=`<b>${hourLabel(p+1)}</b> › ${x?`<b>${esc(x.g)}</b> · ${esc(x.s)}`:'<b>Hora libre</b> (descanso en sala de maestros)'}`;}
   const next=`<div class="card"><div class="row"><h3>Sigue</h3>${isRecAfter(p)?chip('warn','Receso '+RC(p)):''}</div><p>${nx}</p></div>`;
-  const agenda=`<div class="card"><h3>Mi día · ${DAYS_FULL[d]}</h3><div class="list">${visFor(t).map(i=>[TIMES[i],i]).map(([tm,i])=>{
+  const agenda=`<div class="card" id="mi-dia"><h3>Mi día · ${DAYS_FULL[d]}</h3><div class="list">${visFor(t).map(i=>[TIMES[i],i]).map(([tm,i])=>{
     const x=tat(t.id,d,i);
     return `<div class="li day-row${i===p?' now':''}"><span class="t mono">${tm}</span><div style="flex:1">${x?`<b>${esc(x.g)}</b> · ${esc(x.s)}`:'<span class="muted">Libre · descanso</span>'}</div>${i===p?chip('info','Ahora'):''}</div>`
       +(isRecAfter(i)?`<div class="li day-row rec"><span class="t mono">${RC(i).slice(0,5)}</span><div style="flex:1"><b>Receso</b> · ${RC(i)}</div>${chip('warn','Descanso')}</div>`:'');}).join('')}</div>
-    <small>${hoursOf(t.id)} horas a la semana asignadas.</small></div>`;
+    </div>`;
   const pick=isAdmin()?`<div class="card"><div class="field"><label for="me">Ver como maestro / maestra</label><select id="me" class="f">${S.teachers.map(x=>`<option value="${x.id}"${x.id===t.id?' selected':''}>${esc(x.name)} · ${esc(x.subjects.join(', '))}</option>`).join('')}</select></div></div>`:'';
-  return `<div class="hello"><h1>Buen día, ${esc(((U()||{}).name||'').split(' ')[0])}</h1><small>Este es tu panorama de hoy, ${DAYS_FULL[d]}.</small></div>`+emptyMe()+pick+now+next+agenda+miHorario(t)+miTutorado(t)+misMat()+misElegir()+misPref()+misHoras()+mfaCard();
+  return `<div class="hello"><h1>Buen día, ${esc(((U()||{}).name||'').split(' ')[0])}</h1><small>Este es tu panorama de hoy, ${DAYS_FULL[d]}.</small></div>`+emptyMe()+pick+now+next+agenda+miHorarioCard(t)+miTutoriaCard(t)+misMat()+misElegir()+misHoras()+mfaCard();
 }
 function emptyMe(){if(isAdmin()||S.schedule.some(e=>e.t===(S.prof&&S.prof.id)))return '';return card('Aún no tienes clases asignadas','Dirección aún no te asigna materias o no ha generado el horario. En Mi carga verás tus materias, grupos y horas.','<button class="btn primary" data-act="goto" data-tab="me" data-scroll="mi-carga">Ver mi carga</button>')}
 function misMat(){
@@ -437,6 +437,7 @@ function claimMsg(g,x){
   return x.msg||(bad[0]?es(bad[0].error):'No se pudo elegir ese grupo.')}
 function misElegir(){
   const t=S.teachers.find(x=>x.id===(S.prof&&S.prof.id));if(isAdmin()||!t||!S.groups.length)return '';
+  if(elecPhase()!=='open')return '';
   const dem=demandsFor(),A=S.assign||[],l=loadOf(t.id),c=capOf(t);
   const rows=[...S.groups].sort().map(g=>{
     const items=dem.filter(d=>d.g===g&&eligibleTurno(t,g)&&givesKind(t,d));if(!items.length)return null;
@@ -460,25 +461,22 @@ function weekTable(ps,cell){
   const ds=ui.day!=null?ui.day:S.clock.d;
   return `<div class="dayseg">${DAYS.map((x,i)=>`<button class="btn${ds===i?' on':''}" data-act="tday" data-v="${i}">${x}</button>`).join('')}</div><div class="scroll"><table class="dv${ds}"><thead><tr><th>Hora</th>${DAYS.map((x,i)=>`<th data-d="${i}">${x}</th>`).join('')}</tr></thead><tbody>
   ${ps.map(p=>`<tr><th class="mono">${TIMES[p]}</th>${DAYS.map((_,d)=>cell(d,p)).join('')}</tr>`+(isRecAfter(p)?`<tr><th class="mono">Receso</th><td colspan="5"><span>${RC(p)}</span></td></tr>`:'')).join('')}</tbody></table></div>`}
-function miHorario(t){
+function miHorarioCard(t){
   if(isAdmin()||!t||!t.id)return '';
   const cell=(d,p)=>{const e=tat(t.id,d,p),now=S.clock.d===d&&S.clock.p===p;
     return `<td data-d="${d}" class="${now?'now':''}">${e?`<b>${esc(e.s)}</b><span>Grupo ${esc(e.g)}</span>`:'<span>·</span>'}</td>`};
-  return `<div class="card" id="mi-horario"><h3>Mi horario de la semana</h3><small>Cada recuadro muestra tu <b class="k">materia</b> y el <b class="k">grupo</b>. Un punto significa hora libre. La celda resaltada es la hora actual.</small>${weekTable(visFor(t),cell)}<small>${hoursOf(t.id)} horas a la semana asignadas.</small></div>`}
-function miTutorado(t){
-  if(isAdmin()||!t||!t.id)return '';
-  const gs=S.groups.filter(g=>S.gtutor[g]===t.id);if(!gs.length)return '';
+  return `<div class="card" id="mi-horario"><h3>Mi horario</h3><small>Cada recuadro muestra tu <b class="k">materia</b> y el <b class="k">grupo</b>. Un punto significa hora libre. La celda resaltada es la hora actual.</small>${weekTable(visFor(t),cell)}
+  <div class="row"><small>${hoursOf(t.id)} horas a la semana asignadas.</small><button class="btn small" data-act="pdfT" data-id="${t.id}">Imprimir mi horario (PDF)</button></div></div>`}
+/* Tutoría: elegir el grupo que tutoreas y ver su horario (botón aparte en "Mi día") */
+function miTutoriaCard(t){
+  if(isAdmin()||!t||!t.id||!S.groups.length)return '';
+  const mine=S.groups.find(g=>S.gtutor[g]===t.id)||'',gs=S.groups.filter(g=>S.gtutor[g]===t.id);
   const blocks=gs.map(g=>{
     const cell=(d,p)=>{const e=at(g,d,p),now=S.clock.d===d&&S.clock.p===p;
       return `<td data-d="${d}" class="${now?'now':''}">${e?`<b>${esc(e.s)}</b><span>${esc(tname(e.t).split(' ').slice(-1)[0])}</span>`:'<span>·</span>'}</td>`};
-    return `<h4>Grupo ${esc(g)} · ${S.gsem[g]||1}° · ${esc(S.gt[g]||'Matutino')}</h4>${weekTable(shiftIdx(S.gt[g]==='Vespertino'?'V':'M'),cell)}`}).join('');
-  return `<div class="card" id="mi-grupo-tutor"><h3>Horario de mi grupo tutorado</h3><small>Es el horario de ${gs.length>1?'los grupos':'el grupo'} que tutoreas: cada recuadro muestra la materia y el maestro.</small>${blocks}</div>`}
-function misPref(){
-  const t=S.teachers.find(x=>x.id===(S.prof&&S.prof.id));if(isAdmin()||!t||!S.groups.length)return '';
-  const mine=S.groups.find(g=>S.gtutor[g]===t.id)||'';
-  return `<div class="card" id="mis-grupos"><h3>Mi tutoría <small>(opcional)</small></h3><small>Si eres tutor de un grupo, elígelo aquí.</small>
-  <div class="field"><label for="tu">Soy tutor del grupo <small>(opcional)</small></label><select id="tu" class="f"><option value="">Ninguno</option>${S.groups.filter(g=>(!S.gtutor[g]||S.gtutor[g]===t.id)).map(g=>`<option${g===mine?' selected':''}>${esc(g)}</option>`).join('')}</select></div><button class="btn" data-act="saveTu">Guardar tutoría</button><small>La Tutoría de ese grupo siempre aparece con tu nombre en su horario.</small></div>`;
-}
+    return `<div class="subsec" id="mi-grupo-tutor${gs.length>1?'-'+esc(g):''}"><h4>Horario de mi grupo tutorado · ${esc(g)} · ${S.gsem[g]||1}° · ${esc(S.gt[g]||'Matutino')}</h4><small>Cada recuadro muestra la materia y el maestro.</small>${weekTable(shiftIdx(S.gt[g]==='Vespertino'?'V':'M'),cell)}<div class="row"><span></span><button class="btn small" data-act="pdfG" data-g="${esc(g)}">Imprimir horario del grupo (PDF)</button></div></div>`}).join('');
+  return `<div class="card" id="mi-tutoria"><h3>Mi tutoría <small>(opcional)</small></h3><small>Si eres tutor de un grupo, elígelo aquí. Su horario aparecerá abajo.</small>
+  <div class="field"><label for="tu">Soy tutor del grupo <small>(opcional)</small></label><select id="tu" class="f"><option value="">Ninguno</option>${S.groups.filter(g=>!S.gtutor[g]||S.gtutor[g]===t.id).map(g=>`<option${g===mine?' selected':''}>${esc(g)}</option>`).join('')}</select></div><button class="btn" data-act="saveTu">Guardar tutoría</button><small>La Tutoría de ese grupo siempre aparece con tu nombre en su horario.</small>${blocks}</div>`}
 function misHoras(){
   const t=S.teachers.find(x=>x.id===(S.prof&&S.prof.id));if(isAdmin()||!t)return '';
   const hh=hoursOf(t.id),cap=capOf(t);
@@ -563,10 +561,9 @@ function printSheets(list){
     }
     return `<section><div class="hd">${S.logo?`<img src="${S.logo}">`:''}<div><b>${esc(S.school)}</b><br>${esc(S.cct||'')}</div></div><h1>SEMESTRE ${esc(per)}</h1><h2>ESPECIALIDAD: ${esc(specName(S.gspec[g])||'Tronco común').toUpperCase()}</h2><p>SEMESTRE: <b>${sem[S.gsem[g]]||''}</b> &nbsp;&nbsp; GRUPO: <b>${esc(g)}</b> &nbsp;&nbsp; TURNO: <b>${sh==='V'?'VESPERTINO':'MATUTINO'}</b>${S.gtutor[g]?`<br>TUTOR(A): <b>${esc(tname(S.gtutor[g]))}</b>`:''}</p><table><tr><th>HORA</th>${DAYS_FULL.map(x=>`<th>${x.toUpperCase()}</th>`).join('')}<th>ASIGNATURA</th><th>HR</th><th>MAESTRO</th></tr>${body}</table><div class="sg"><div>Jefatura de Servicios Docentes</div><div>Subdirección Académica</div><div>Dirección del Plantel</div></div></section>`;
   }).join('');
-  const w=window.open('','_blank');if(!w){toast('Permite las ventanas emergentes para generar el PDF.');return}
-  w.document.write(`<!doctype html><meta charset="utf-8"><title>Horarios ${esc(S.school)}</title><style>@page{size:letter;margin:12mm}body{font:11px Arial,sans-serif;margin:0}section{page-break-after:always;text-align:center}section:last-child{page-break-after:auto}.hd{display:flex;align-items:center;gap:10px;text-align:left}.hd img{height:50px}h1{font-size:15px;margin:8px 0 2px}h2{font-size:14px;margin:2px 0}table{width:100%;border-collapse:collapse;margin-top:8px}tr{height:34px}th,td{border:1px solid #000;padding:4px;font-size:9px}td.h{white-space:nowrap}td.rc{font-weight:700;letter-spacing:6px;font-size:12px}td.a{text-align:center}.sg{display:flex;justify-content:space-around;margin-top:60px}.sg div{border-top:1px solid #000;padding-top:4px;width:30%}</style>${pages}`);
-  w.document.close();setTimeout(()=>w.print(),500);
+  openPrint('Horarios '+S.school,pages);
 }
+
 
 /* ============================================================================
    11. PANTALLA: CONFIGURAR (PASOS 1 A 6)
@@ -624,6 +621,26 @@ function vSetup(){const html=vSetupAll(),sub=ui.sub||'e',parts=html.split('<!--@
   const cur=T.find(x=>x[0]===sub)||T[0];
   const IC={e:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V9l7-5 7 5v12M9 21v-6h6v6"/></svg>',a:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h5v16H4zM9 4h5v16H9zM15 6l4.5-1 3 14-4.5 1z"/></svg>',g:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.5 2.5-6 6-6s6 2.5 6 6M15 14.5c3 0 6 2 6 5.5"/></svg>',p:'<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="3.5"/><path d="M5 21c0-4 3-7 7-7s7 3 7 7"/></svg>',n:'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg>',x:'<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'},idx=T.findIndex(x=>x[0]===cur[0]);
   return `<div class="wizhead"><b>Configurar tu escuela</b><small>Sigue los pasos en orden, del 1 al 6. Toca un paso para abrirlo.</small><div class="wizbar"><i style="width:${(idx+1)/T.length*100}%"></i></div></div><div class="seg wiz">${T.map(x=>`<button class="btn${sub===x[0]?' on':''}" data-act="sub" data-v="${x[0]}"><span class="wi">${IC[x[0]]}</span><span>${x[1]}</span></button>`).join('')}</div><div class="card here"><b>Paso ${idx+1} de ${T.length}: ${cur[1].replace(/^\d · /,'')}</b><small>${cur[2]}</small></div>`+(sub==='x'?head:(ui.msg?`<div class="msg${ui.msg.ok?'':' bad'}">${esc(ui.msg.t)}</div>`:'')+parts.filter(x=>x[0]===sub).map(x=>x.slice(4)).join(''))};
+const PRINT_CSS='@page{size:letter;margin:12mm}body{font:11px Arial,sans-serif;margin:0}section{page-break-after:always;text-align:center}section:last-child{page-break-after:auto}.hd{display:flex;align-items:center;gap:10px;text-align:left}.hd img{height:50px}h1{font-size:15px;margin:8px 0 2px}h2{font-size:14px;margin:2px 0}table{width:100%;border-collapse:collapse;margin-top:8px}tr{height:34px}th,td{border:1px solid #000;padding:4px;font-size:9px}td.h{white-space:nowrap}td.rc{font-weight:700;letter-spacing:6px;font-size:12px}td.a{text-align:center}.sg{display:flex;justify-content:space-around;margin-top:60px}.sg div{border-top:1px solid #000;padding-top:4px;width:30%}';
+function openPrint(title,pages){
+  const w=window.open('','_blank');if(!w){toast('Permite las ventanas emergentes para generar el PDF.');return}
+  w.document.write(`<!doctype html><meta charset="utf-8"><title>${esc(title)}</title><style>${PRINT_CSS}</style>${pages}`);
+  w.document.close();setTimeout(()=>w.print(),500)}
+/* Horario del docente en PDF: materia y grupo en cada hora */
+function printTeacher(id){
+  const t=S.teachers.find(x=>x.id===id);if(!t)return;
+  const per=(perSaved()||perAuto()).toUpperCase(),ps=visFor(t),sum={},rows=[];
+  S.schedule.filter(e=>e.t===id).forEach(e=>{const k=e.s+'|'+e.g;(sum[k]=sum[k]||{s:e.s,g:e.g,h:0}).h++});
+  const L=Object.values(sum).sort((a,b)=>a.g.localeCompare(b.g)||a.s.localeCompare(b.s));
+  ps.forEach(p=>{rows.push({p});if(isRecAfter(p))rows.push({rec:RC(p)})});
+  let body='';
+  for(let i=0;i<Math.max(rows.length,L.length);i++){
+    const r=rows[i],x=L[i],sc=x?`<td class="a">${esc(x.s)}</td><td>${esc(x.g)}</td><td>${x.h}</td>`:'<td></td><td></td><td></td>';
+    if(!r)body+=`<tr><td></td><td></td><td></td><td></td><td></td><td></td>${sc}</tr>`;
+    else if(r.rec)body+=`<tr><td class="h">${esc(r.rec).replace('–','<br>')}</td><td colspan="5" class="rc">R E C E S O</td>${sc}</tr>`;
+    else body+=`<tr><td class="h">${TIMES[r.p]}<br>${ENDS[r.p]}</td>${DAYS.map((_,d)=>{const e=tat(id,d,r.p);return `<td>${e?esc(e.s)+'<br><b>'+esc(e.g)+'</b>':''}</td>`}).join('')}${sc}</tr>`}
+  const tut=S.groups.filter(g=>S.gtutor[g]===id);
+  openPrint('Horario de '+t.name,`<section><div class="hd">${S.logo?`<img src="${S.logo}">`:''}<div><b>${esc(S.school)}</b><br>${esc(S.cct||'')}</div></div><h1>HORARIO DEL DOCENTE</h1><h2>${esc(t.name).toUpperCase()}</h2><p>PERIODO: <b>${esc(per)}</b> &nbsp;&nbsp; HORAS A LA SEMANA: <b>${L.reduce((n,x)=>n+x.h,0)}</b>${tut.length?`<br>TUTOR(A) DEL GRUPO: <b>${tut.map(esc).join(', ')}</b>`:''}</p><table><tr><th>HORA</th>${DAYS_FULL.map(x=>`<th>${x.toUpperCase()}</th>`).join('')}<th>ASIGNATURA</th><th>GRUPO</th><th>HR</th></tr>${body}</table><div class="sg"><div>Firma del docente</div><div>Dirección del Plantel</div></div></section>`)}
 const semsCiclo=()=>S.ciclo==='par'?[2,4,6]:[1,3,5];
 const semOpts=()=>(S.ciclo==='par'?[2,4,6]:[1,3,5]).map(n=>`<option value="${n}">${n}°</option>`).join('');
 function perAuto(){const d=new Date(),y=d.getFullYear(),m=d.getMonth();
@@ -871,14 +888,14 @@ function entries(){return (isAdmin()?[
  ]:[
  ['','Ver mi día y qué sigue','mi dia siguiente clase hoy','me'],
  ['','Ver mis materias y grupos asignados','materias grupos asignadas carga horas','me','','','mi-carga'],
- ['','Marcar que soy tutor de un grupo','tutor tutoria','me','','','mis-grupos'],
+ ['','Marcar que soy tutor de un grupo','tutor tutoria','me','','tu'],
  ['','Avisar que no asistiré o tengo junta','falta ausente junta asistire avisar','me'],
  ['','Elegir los grupos donde quiero dar clase','elegir escoger grupo grupos preferencia ocupado','me','','','mis-elegir'],
  ['','Pedir más horas de lo habitual (opcional)','horas extra mas solicitar nombramiento','me','','','mis-horas'],
  ['','Ver mi horario de la semana','mi horario semana materias grupos','me','','','mi-horario'],
  ['','Ver el horario de mi grupo tutorado','horario grupo tutorado tutor','me','','','mi-grupo-tutor'],
  ['','Seguridad de mi cuenta (dos pasos)','seguridad dos pasos 2fa','me','','','mfa-card']
- ]).concat([['','Cerrar sesión','salir cerrar sesion','logout']])}
+ ]).concat([['','Cerrar sesión','salir cerrar sesion','logout']]).filter(e=>e[6]!=='mis-elegir'||isAdmin()||elecPhase()==='open')}
 (function(){
   const box=document.getElementById('search');
   box.innerHTML='<div class="sbox"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg></span><input id="q" type="search" autocomplete="off" role="combobox" aria-expanded="false" aria-controls="qres" aria-label="Buscar en Planify" placeholder="Buscar en Planify…"></div><div class="sres" id="qres" role="listbox" hidden></div>';
@@ -908,7 +925,7 @@ function entries(){return (isAdmin()?[
    15. ACCIONES: BOTONES Y CAMPOS
    Todo lo que ocurre al tocar un botón o cambiar un campo y guarda en la base de datos.
    ============================================================================ */
-const DBACTS=['asgSuggest','asgClear','addD','delD','login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx','mkdone','claimG','relG','plzOpen','plzClose'];
+const DBACTS=['asgSuggest','asgClear','addD','delD','login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx','mkdone','claimG','relG','plzOpen','plzClose','pdfT','pdfG'];
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!DBACTS.includes(a))return;
   ev.stopPropagation();if(a!=='delT'&&a!=='delG'&&a!=='advance'&&a!=='delD'&&a!=='asgClear')ui.confirm=null;
@@ -1064,6 +1081,8 @@ document.addEventListener('click',async ev=>{
     }else if(a==='mkdone'){await sb.from('makeups').delete().eq('id',b.dataset.id);await load()
     }else if(a==='claimG'){const g=b.dataset.g,r=await sb.rpc('claim_group',{p_grupo:g});toast(r.error?es(r.error.message):claimMsg(g,r.data));await load()
     }else if(a==='relG'){const r=await sb.rpc('release_group',{p_grupo:b.dataset.g});toast(r.error?es(r.error.message):(r.data&&r.data.ok===false?r.data.msg:'Dejaste el grupo '+b.dataset.g+'. Quedó libre para otros maestros.'));await load()
+    }else if(a==='pdfT'){printTeacher(b.dataset.id)
+    }else if(a==='pdfG'){printSheets([b.dataset.g])
     }else if(a==='plzOpen'){const n=Math.round(+$('#plz').value);if(!(n>=1&&n<=60)){fieldErrors([['plz','Escribe de 1 a 60 días.']]);return}
       const r=await sb.from('schools').update({eleccion_inicio:new Date().toISOString(),eleccion_fin:new Date(Date.now()+n*864e5).toISOString()}).eq('id',S.prof.school_id);
       toast(r.error?es(r.error.message):'Plazo abierto: los maestros pueden elegir grupo durante '+n+' día(s).');await load()
