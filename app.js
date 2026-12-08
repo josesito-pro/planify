@@ -102,6 +102,7 @@ S.allowed=[];
 S.requests=[];
 S.mfa=[];
 ui.form={};
+S.elec={ini:0,fin:0,gen:0};
 let seen=new Set(),toastTimer;
 const $=s=>document.querySelector(s);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -148,7 +149,8 @@ function realSlot(){
 }
 function tick(force){
   const r=realSlot(),was=ui.off;ui.off=!r;const changed=r&&(r.d!==S.clock.d||r.p!==S.clock.p);if(changed)S.clock=r;
-  if(changed||was!==ui.off||force){save();render()}
+  const ph=elecPhase(),phc=ph!==ui.phase;ui.phase=ph;
+  if(changed||was!==ui.off||force||phc){save();render()}
 }
 function step(dir){let {d,p}=S.clock;for(let i=0;i<P*2;i++){p+=dir;if(p>=P){p=0;d=(d+1)%5}if(p<0){p=P-1;d=(d+4)%5}if(valid(p))break}S.clock={d,p}};
 
@@ -174,7 +176,8 @@ function notifyNew(){
   const mine=offers().filter(o=>o.t===meId()),fresh=mine.filter(o=>!seen.has(o.key));seen=new Set(mine.map(o=>o.key));
   if(fresh.length){toast(fresh[0].g+' no tiene maestro. ¿Adelantar tu clase de '+fresh[0].e.s+'?');try{navigator.vibrate&&navigator.vibrate([150,80,150])}catch(e){}}
 }
-function vAlert(){
+function vAlert(){return plazoAlert()+vAlertCover()}
+function vAlertCover(){
   const t=meId(),mine=offers().filter(o=>o.t===t);if(!mine.length)return '';
   const o=mine[0];
   return `<div class="card alert" role="alert"><div class="row"><h3>Alerta de cobertura${mine.length>1?' ('+mine.length+')':''}</h3>${chip('bad','Urgente')}</div>
@@ -190,12 +193,13 @@ const SB_URL='https://rscorenutlyzflzgsbhm.supabase.co',SB_KEY='sb_publishable_7
 const sb=supabase.createClient(SB_URL,SB_KEY);
 async function load(){
   const adm=S.prof&&S.prof.rol==='admin';
-  const [t,g,s,st,al,sp,sm,cat,gs,dis,asg,mk]=await Promise.all([sb.from('teachers').select('*'),sb.from('groups').select('*'),sb.from('schedule').select('*'),sb.from('status').select('*'),adm?sb.from('access_requests').select('*').order('created_at'):null,sb.from('specialties').select('*'),sb.from('submodules').select('*'),sb.from('semester_subjects').select('*'),sb.from('group_subjects').select('*'),sb.from('disciplines').select('*').order('nombre'),sb.from('assignments').select('*'),sb.from('makeups').select('*').order('created_at')]);
+  const [t,g,s,st,al,sp,sm,cat,gs,dis,asg,mk,sch]=await Promise.all([sb.from('teachers').select('*'),sb.from('groups').select('*'),sb.from('schedule').select('*'),sb.from('status').select('*'),adm?sb.from('access_requests').select('*').order('created_at'):null,sb.from('specialties').select('*'),sb.from('submodules').select('*'),sb.from('semester_subjects').select('*'),sb.from('group_subjects').select('*'),sb.from('disciplines').select('*').order('nombre'),sb.from('assignments').select('*'),sb.from('makeups').select('*').order('created_at'),sb.from('schools').select('id,eleccion_inicio,eleccion_fin,horario_generado_en').maybeSingle()]);
   S.teachers=(t.data||[]).filter(x=>x.rol!=='admin').map(x=>({id:x.id,name:x.nombre,subjects:x.materias||[],turno:x.turno,prefs:x.prefs||[],nomb:x.nombramiento,base:x.horas_base,maxf:x.max_frente,exs:x.extra_solicitadas||0,exa:x.extra_autorizadas||0,disc:x.discipline_id,esp:x.esp_discipline_id,extra:x.disciplinas_extra||[],adm:x.tipo==='administrativo'}));
   S.teachers.forEach(t=>{if(t.adm)t.turno='Ambos'});
   S.users=S.teachers;S.admins=(t.data||[]).filter(x=>x.rol==='admin').map(x=>({id:x.id,name:x.nombre,uid:x.user_id}));S.gt={};S.gsem={};S.gspec={};S.gtutor={};(g.data||[]).forEach(x=>{S.gt[x.nombre]=x.turno;S.gsem[x.nombre]=x.semestre;S.gspec[x.nombre]=x.specialty_id;S.gtutor[x.nombre]=x.tutor_id});S.specs=(sp&&sp.data||[]).map(x=>({id:x.id,n:x.nombre}));S.sm=(sm&&sm.data||[]).map(x=>({id:x.id,spec:x.specialty_id,sem:x.semestre,n:x.nombre,h:x.horas,disc:x.discipline_id}));S.catalog=(cat&&cat.data||[]).map(x=>({id:x.id,sem:x.semestre,n:x.nombre,h:x.horas,disc:x.discipline_id,sp:x.specialty_id}));S.disc=(dis&&dis.data||[]).map(x=>({id:x.id,n:x.nombre,esp:!!x.usa_especialidad}));S.gsub={};(gs&&gs.data||[]).forEach(x=>(S.gsub[x.grupo]=S.gsub[x.grupo]||[]).push({id:x.id,n:x.nombre,h:x.horas}));S.groups=Object.keys(S.gt).sort();S.requests=al&&al.data||[];S.allowed=[];
+  {const r=sch&&sch.data,ms=v=>v?+new Date(v):0;S.elec={ini:r?ms(r.eleccion_inicio):0,fin:r?ms(r.eleccion_fin):0,gen:r?ms(r.horario_generado_en):0}}
   S.makeup=(mk&&mk.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id}));
-  S.assign=(asg&&asg.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,h:x.horas}));
+  S.assign=(asg&&asg.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,h:x.horas,by:!!x.by_teacher}));
   S.schedule=(s.data||[]).map(x=>({id:x.id,g:x.grupo,s:x.materia,t:x.teacher_id,d:x.dia,p:x.hora}));
   S.status={};(st.data||[]).forEach(x=>S.status[x.dia+'|'+x.hora+'|'+x.teacher_id]=x.estado);
   if(!S.teachers.some(x=>x.id===S.me))S.me=S.teachers[0]?S.teachers[0].id:'';
@@ -204,7 +208,7 @@ async function load(){
 let ch;
 function subscribe(){
   if(ch)return;let tm;const f=()=>{clearTimeout(tm);tm=setTimeout(load,300)};
-  ch=sb.channel('planify').on('postgres_changes',{event:'*',schema:'public',table:'status'},f).on('postgres_changes',{event:'*',schema:'public',table:'schedule'},f).subscribe();
+  ch=sb.channel('planify').on('postgres_changes',{event:'*',schema:'public',table:'status'},f).on('postgres_changes',{event:'*',schema:'public',table:'schedule'},f).on('postgres_changes',{event:'*',schema:'public',table:'assignments'},f).subscribe();
 }
 const getP=async uid=>await sb.from('teachers').select('*').eq('user_id',uid).maybeSingle();
 
@@ -391,7 +395,7 @@ function vMe(){
       +(isRecAfter(i)?`<div class="li day-row rec"><span class="t mono">${RC(i).slice(0,5)}</span><div style="flex:1"><b>Receso</b> · ${RC(i)}</div>${chip('warn','Descanso')}</div>`:'');}).join('')}</div>
     <small>${hoursOf(t.id)} horas a la semana asignadas.</small></div>`;
   const pick=isAdmin()?`<div class="card"><div class="field"><label for="me">Ver como maestro / maestra</label><select id="me" class="f">${S.teachers.map(x=>`<option value="${x.id}"${x.id===t.id?' selected':''}>${esc(x.name)} · ${esc(x.subjects.join(', '))}</option>`).join('')}</select></div></div>`:'';
-  return `<div class="hello"><h1>Buen día, ${esc(((U()||{}).name||'').split(' ')[0])}</h1><small>Este es tu panorama de hoy, ${DAYS_FULL[d]}.</small></div>`+emptyMe()+pick+now+next+agenda+misMat()+misPref()+misHoras()+mfaCard();
+  return `<div class="hello"><h1>Buen día, ${esc(((U()||{}).name||'').split(' ')[0])}</h1><small>Este es tu panorama de hoy, ${DAYS_FULL[d]}.</small></div>`+emptyMe()+pick+now+next+agenda+misMat()+misElegir()+misPref()+misHoras()+mfaCard();
 }
 function emptyMe(){if(isAdmin()||S.schedule.some(e=>e.t===(S.prof&&S.prof.id)))return '';return card('Aún no tienes clases asignadas','Dirección aún no te asigna materias o no ha generado el horario. En Mi carga verás tus materias, grupos y horas.','<button class="btn primary" data-act="goto" data-tab="me" data-scroll="mi-carga">Ver mi carga</button>')}
 function misMat(){
@@ -405,6 +409,33 @@ function misMat(){
   ${tut.length?`<small>Eres tutor de: <b>${tut.map(esc).join(', ')}</b> (1 h por grupo).</small>`:''}
   <div><div class="row"><b>${l}${c?' / '+c:''} h</b><small>${nombLabel(t)}</small></div>${c?`<div class="bar"><i style="width:${Math.min(100,l/c*100)}%"></i></div>`:''}</div>
   <small>Tu tope de horas lo fija Dirección según tu nombramiento (20, 30 o 40 h). Si necesitas más, pide horas extra abajo.</small></div>`;
+}
+/* Elegir grupos: el maestro escoge los grupos donde quiere dar SUS materias o módulos.
+   Quien elige primero se queda con ellos; a los demás les aparece "Ocupado". Lo que se elige
+   se guarda como asignación fija (assignments.by_teacher) y el generador la respeta. */
+function claimMsg(g,x){
+  x=x||{};const bad=x.failed||[];
+  if(x.ok){return 'Listo: elegiste '+x.claimed+' materia(s) o módulo(s) en '+g+'.'+((x.taken||[]).length?' Ya estaban ocupadas: '+x.taken.join(', ')+'.':'')+(bad.length?' No se pudo: '+bad.map(f=>f.materia+' ('+es(f.error)+')').join('; ')+'.':'')}
+  return x.msg||(bad[0]?es(bad[0].error):'No se pudo elegir ese grupo.')}
+function misElegir(){
+  const t=S.teachers.find(x=>x.id===(S.prof&&S.prof.id));if(isAdmin()||!t||!S.groups.length)return '';
+  const dem=demandsFor(),A=S.assign||[],l=loadOf(t.id),c=capOf(t);
+  const rows=[...S.groups].sort().map(g=>{
+    const items=dem.filter(d=>d.g===g&&eligibleTurno(t,g)&&givesKind(t,d));if(!items.length)return null;
+    const st=items.map(d=>{const a=A.find(x=>x.g===g&&x.s===d.s);return{d,k:!a?'libre':a.t===t.id?'mio':'ocupado'}});
+    return{g,st,libre:st.filter(x=>x.k==='libre').length,mio:st.filter(x=>x.k==='mio').length}}).filter(Boolean);
+  const open=elecPhase()==='open',lab={libre:['info','libre'],mio:['ok','tuyo'],ocupado:['bad','ocupado']};
+  const body=rows.map(r=>{
+    const all=r.mio===r.st.length,none=!r.libre&&!r.mio;
+    const note=none?'Ya está ocupado: otro maestro eligió lo que tú das en este grupo.':all?'Elegido por ti.':r.mio?'Ya tienes una parte. Puedes elegir lo que sigue libre.':'';
+    return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 240px"><b>Grupo ${esc(r.g)}</b> · ${S.gsem[r.g]||1}° · ${esc(S.gt[r.g]||'Matutino')}
+      <div class="chips">${r.st.map(x=>chip(lab[x.k][0],x.d.s+' · '+x.d.h+' h · '+lab[x.k][1])).join('')}</div>${note?'<small>'+note+'</small>':''}</div>
+      <div class="row">${open&&r.libre?`<button class="btn small primary" data-act="claimG" data-g="${esc(r.g)}">Elegir este grupo</button>`:''}${open&&r.mio?`<button class="btn small ghost" data-act="relG" data-g="${esc(r.g)}">Dejar este grupo</button>`:''}${none?chip('bad','Ocupado'):''}</div></div>`}).join('');
+  const msg=open?`<div class="msg">Puedes elegir grupo hasta el <b>${fmtFecha(S.elec.fin)}</b>. Te quedan ${elecLeft()}.</div>`:elecPhase()==='ended'?`<div class="msg bad">El plazo terminó el <b>${fmtFecha(S.elec.fin)}</b>. Ya no puedes cambiar tu elección. Si necesitas un cambio, habla con Dirección.</div>`:'<div class="msg bad">Dirección todavía no abre el periodo para elegir grupo. Aquí te avisará cuando empiece.</div>';
+  return `<div class="card" id="mis-elegir"><h3>Elegir mis grupos</h3>
+  <small>Elige los grupos donde quieres dar tus <b class="k">materias</b> y <b class="k">módulos</b>. Quien elige primero se queda con ellos y a los demás les aparece como ocupado. El generador de horarios respeta tu elección y Dirección no la cambia.</small>${msg}
+  <div><div class="row"><b>Tu carga: ${l}${c?' / '+c:''} h</b><small>${nombLabel(t)}</small></div>${c?`<div class="bar"><i style="width:${Math.min(100,l/c*100)}%"></i></div>`:''}</div>
+  <div class="list">${body||'<small>'+(tIds(t).length?'No hay grupos de tu turno con materias o módulos de tu disciplina.':'Dirección aún no te asigna una disciplina. Cuando lo haga, aquí aparecerán los grupos que puedes elegir.')+'</small>'}</div></div>`;
 }
 function misPref(){
   const t=S.teachers.find(x=>x.id===(S.prof&&S.prof.id));if(isAdmin()||!t||!S.groups.length)return '';
@@ -443,7 +474,7 @@ function emptyLive(){if(S.groups.length)return '';return isAdmin()?card('Aún no
 function pasos(){
   if(!isAdmin())return '';
   const rq=S.requests.length?`<div class="card alert"><b>${S.requests.length} solicitud(es) de acceso por aprobar</b><small>Configurar › 4 · Maestros</small></div>`:'';
-  const st=[[S.hasHor,'Configura la jornada y el receso','Configurar › 1 · Escuela'],[S.catalog.length>0,'Agrega las asignaturas de cada semestre','Configurar › 2 · Asignaturas'],[S.groups.length>0,'Crea tus grupos','Configurar › 3 · Grupos'],[S.teachers.length>0||S.requests.length>0,'Pasa el enlace y la clave del plantel a tus maestros','Configurar › 4 · Maestros'],[S.teachers.length>0,'Aprueba sus solicitudes','Configurar › 4 · Maestros'],[S.schedule.length>0,'Genera el horario equitativo','Configurar › 6 · Generar']];
+  const st=[[S.hasHor,'Configura la jornada y el receso','Configurar › 1 · Escuela'],[S.catalog.length>0,'Agrega las asignaturas de cada semestre','Configurar › 2 · Asignaturas'],[S.groups.length>0,'Crea tus grupos','Configurar › 3 · Grupos'],[S.teachers.length>0||S.requests.length>0,'Pasa el enlace y la clave del plantel a tus maestros','Configurar › 4 · Maestros'],[S.teachers.length>0,'Aprueba sus solicitudes','Configurar › 4 · Maestros'],[S.elec&&S.elec.fin>0,'Define el plazo para que los maestros elijan grupo','Configurar › 5 · Asignar'],[S.schedule.length>0,'Genera el horario equitativo','Configurar › 6 · Generar']];
   if(st.every(x=>x[0]))return rq;
   return rq+`<div class="card hero" data-inline="1"><h3>Primeros pasos</h3><div class="list">${st.map(x=>`<div class="li"><div><span class="pk${x[0]?' okk':''}" aria-hidden="true"></span> ${x[1]}${x[2]?` <small>· ${x[2]}</small>`:''}</div></div>`).join('')}</div></div>`;
 }
@@ -603,7 +634,7 @@ function normasCard(){return `<details class="card"><summary>Normas DGETI sobre 
 
 /* ============================================================================
    12. ASIGNACIÓN DE MAESTROS
-   Disciplinas, quién puede dar qué, sugerencias, horas por cubrir y carga de cada maestro.
+   Disciplinas, quién puede dar qué, plazo para que los maestros elijan grupo, sugerencias, horas por cubrir y carga de cada maestro.
    ============================================================================ */
 const eligibleTurno=(t,g)=>{const gt=S.gt[g];return (!gt||!t.turno||t.turno==='Ambos'||t.turno===gt)};
 function effA(){const m={};S.schedule.forEach(e=>{if(e.s==='Tutoría')return;const k=e.g+'|'+e.s;(m[k]=m[k]||{g:e.g,s:e.s,t:e.t,h:0}).h++});const o=Object.values(m);(S.assign||[]).forEach(a=>{if(!m[a.g+'|'+a.s])o.push(a)});return o}
@@ -648,6 +679,27 @@ function teacherOptions(d,cur){
   const opt=t=>`<option value="${t.id}"${cur===t.id?' selected':''}${lock(t)?' disabled':''}>${lab(t)}${t.adm?lock(t)?' · administrativo, ya tiene su grupo':' · administrativo (1 solo grupo)':''}</option>`;
   const a=el.filter(t=>givesKind(t,d)),b=el.filter(t=>!givesKind(t,d));
   return '<option value="">— Automático —</option>'+(a.length?`<optgroup label="Misma disciplina">${a.map(opt).join('')}</optgroup>`:'')+(b.length?`<optgroup label="Otra disciplina (decide Dirección)">${b.map(opt).join('')}</optgroup>`:'')}
+/* Plazo para elegir grupos: Dirección define cuántos DÍAS tienen los maestros. Al terminar ya no
+   pueden cambiar su elección (también lo exige la base de datos) y a Dirección le sale una
+   alerta para que genere los horarios. */
+function elecPhase(){const e=S.elec||{},n=Date.now();if(!e.ini||!e.fin||n<e.ini)return 'none';return n>=e.fin?'ended':'open'}
+function genPendiente(){const e=S.elec||{};return elecPhase()==='ended'&&(!e.gen||e.gen<e.fin)}
+function elecLeft(){const ms=Math.max(0,S.elec.fin-Date.now()),d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);return d?d+' día(s) y '+h+' h':(h?h+' h y '+m+' min':m+' min')}
+const fmtFecha=ts=>new Intl.DateTimeFormat('es-MX',{timeZone:TZ,day:'numeric',month:'long',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(new Date(ts));
+const plzDias=()=>{const e=S.elec||{};return e.ini&&e.fin?Math.max(1,Math.round((e.fin-e.ini)/864e5)):5};
+function plazoAlert(){
+  if(!isAdmin()||!genPendiente())return '';
+  return `<div class="card alert" role="alert"><div class="row"><h3>Terminó el plazo para elegir grupos</h3>${chip('bad','Genera el horario')}</div>
+    <small>Los maestros ya no pueden cambiar su elección. Genera los horarios ahora para que se respeten sus grupos.</small>
+    <div class="row"><button class="btn primary" data-act="goto" data-tab="setup" data-sub="x">Ir a generar el horario</button></div></div>`}
+function plazoCard(){
+  const ph=elecPhase(),e=S.elec,tot=S.teachers.length,done=new Set((S.assign||[]).filter(a=>a.by).map(a=>a.t)).size;
+  const est=ph==='open'?`<div class="msg">Plazo abierto hasta el <b>${fmtFecha(e.fin)}</b>. Quedan ${elecLeft()}.</div>`:ph==='ended'?`<div class="msg bad">El plazo terminó el <b>${fmtFecha(e.fin)}</b>. Los maestros ya no pueden cambiar su elección.${genPendiente()?' Genera el horario.':''}</div>`:'<div class="msg bad">El plazo está cerrado: los maestros todavía no pueden elegir grupo.</div>';
+  return `<div class="card" id="plazo"><h3>Plazo para que los maestros elijan grupo</h3>
+  <small>Escribe cuántos <b class="k">días</b> tendrán los maestros para elegir los grupos donde quieren dar clase. Al terminar el plazo ya no podrán cambiar su elección y te avisaremos para que generes los horarios.</small>${est}
+  <div class="field"><label for="plz">Días de plazo</label><input type="number" id="plz" min="1" max="60" value="${plzDias()}"></div>
+  <div class="row"><button class="btn primary" data-act="plzOpen">${ph==='open'?'Reiniciar el plazo desde hoy':'Abrir el plazo ahora'}</button>${ph==='open'?'<button class="btn" data-act="plzClose">Cerrar el plazo ya</button>':''}</div>
+  <small>Han elegido grupo ${done} de ${tot} maestro(s). Lo que elige cada maestro lo respeta el generador y no se cambia desde Asignar.</small></div>`}
 function asignarHTML(){
   const dem=demandsFor(),cub=porCubrir(),cnt=dem.filter(d=>!(S.assign||[]).some(a=>a.g===d.g&&a.s===d.s)).length;
   const cubHTML=cub.length?cub.map(r=>{const nm=r.disc?discName(r.disc):(r.kind==='esp'?'Módulos sin disciplina':'Asignaturas sin disciplina'),falta=r.free!==null&&r.free<r.h;
@@ -655,8 +707,8 @@ function asignarHTML(){
   const maest=S.teachers.map(t=>{const l=loadOf(t.id),c=capOf(t);return `<div class="li" style="flex-wrap:wrap"><div style="flex:1 1 100%"><b>${esc(t.name)}</b><div class="chips">${discChips(t)}</div><div class="bar"><i style="width:${c?Math.min(100,l/c*100):Math.min(100,l/40*100)}%"></i></div></div><div class="row" style="width:100%"><span class="mono">${l}${c?' / '+c:''} h</span><button class="btn small" data-act="hedit" data-id="${t.id}">Modificar horas</button></div></div>`}).join('')||'<small>Aún no hay maestros aprobados.</small>';
   const grp=[...S.groups].sort().map(g=>{const L=dem.filter(d=>d.g===g),pend=L.filter(d=>!(S.assign||[]).some(a=>a.g===g&&a.s===d.s)).length;
     return `<details class="card"${ui.asgG===g?' open':''}><summary><b>${esc(g)}</b> · ${S.gsem[g]}° · ${esc(S.gt[g]||'Matutino')} ${pend?chip('info',pend+' en automático'):chip('ok','Todo fijo')}</summary>
-    <div class="list">${L.map(d=>{const a=(S.assign||[]).find(x=>x.g===g&&x.s===d.s);return `<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:150px"><b>${esc(d.s)}</b><br><small>${d.h} h · ${d.disc?esc(discName(d.disc)):'sin disciplina'}${d.kind==='esp'?' · módulo':''}</small></div><select class="f asg" data-g="${esc(g)}" data-s="${esc(d.s)}" data-h="${d.h}" aria-label="Maestro de ${esc(d.s)} en ${esc(g)}" style="max-width:260px">${teacherOptions(d,a&&a.t)}</select></div>`}).join('')||'<small>Este grupo no tiene asignaturas.</small>'}</div></details>`}).join('');
-  return `${ui.hedit?'<!--@n-->'+hoursEditor():''}<!--@n--><div class="card"><h3>Asignar maestros (opcional)</h3><small>Al generar el horario, la app reparte <b class="k">sola</b> cada materia y módulo según la <b class="k">disciplina</b> de cada maestro, su <b class="k">turno</b> y sus <b class="k">horas de servicio</b>. Aquí solo fijas a mano a quién quieres en algunas materias; lo demás queda en automático.</small>
+    <div class="list">${L.map(d=>{const a=(S.assign||[]).find(x=>x.g===g&&x.s===d.s);return `<div class="li" style="flex-wrap:wrap"><div style="flex:1;min-width:150px"><b>${esc(d.s)}</b><br><small>${d.h} h · ${d.disc?esc(discName(d.disc)):'sin disciplina'}${d.kind==='esp'?' · módulo':''}</small>${a&&a.by?'<br><small><b class="k">Elegido por el maestro</b></small>':''}</div><select class="f asg" data-g="${esc(g)}" data-s="${esc(d.s)}" data-h="${d.h}" aria-label="Maestro de ${esc(d.s)} en ${esc(g)}" style="max-width:260px"${a&&a.by?' disabled':''}>${teacherOptions(d,a&&a.t)}</select></div>`}).join('')||'<small>Este grupo no tiene asignaturas.</small>'}</div></details>`}).join('');
+  return `${ui.hedit?'<!--@n-->'+hoursEditor():''}<!--@n-->${plazoCard()}<!--@n--><div class="card"><h3>Asignar maestros (opcional)</h3><small>Al generar el horario, la app reparte <b class="k">sola</b> cada materia y módulo según la <b class="k">disciplina</b> de cada maestro, su <b class="k">turno</b> y sus <b class="k">horas de servicio</b>. Aquí solo fijas a mano a quién quieres en algunas materias; lo demás queda en automático.</small>
   <button class="btn primary" data-act="asgSuggest">Fijar sugerencias (${cnt} en automático)</button>
   <button class="btn ghost${ui.confirm==='asgClear'?' confirm':''}" data-act="asgClear">${ui.confirm==='asgClear'?'¿Seguro? Se quitan todas':'Quitar todas las asignaciones'}</button></div>
   <!--@n--><div class="card"><h3>Horas sin maestro fijo (las reparte la app)</h3><div class="list">${cubHTML}</div></div>
@@ -770,6 +822,7 @@ function entries(){return (isAdmin()?[
  ['','Agregar asignaturas por semestre','asignatura materia semestre agregar','setup','a','cn'],
  ['','Crear una especialidad o submódulo','especialidad submodulo modulo carrera','setup','a','en'],
  ['','Cambiar hora de entrada, duración o receso','receso hora entrada jornada descanso duracion','setup','e','hi-M'],
+ ['','Definir el plazo para que los maestros elijan grupo','plazo dias elegir grupo abrir cerrar maestros periodo','setup','n','plz'],
  ['','Subir el logo de la escuela','logo imagen escuela nombre','setup','e'],
  ['','Avanzar al siguiente ciclo escolar','ciclo semestre avanzar siguiente agosto febrero','setup','g'],
  ['','Aprobar solicitudes de acceso','solicitud aprobar acceso maestros nuevos autorizar','setup','p'],
@@ -784,6 +837,7 @@ function entries(){return (isAdmin()?[
  ['','Ver mis materias y grupos asignados','materias grupos asignadas carga horas','me','','','mi-carga'],
  ['','Marcar que soy tutor de un grupo','tutor tutoria','me','','','mis-grupos'],
  ['','Avisar que no asistiré o tengo junta','falta ausente junta asistire avisar','me'],
+ ['','Elegir los grupos donde quiero dar clase','elegir escoger grupo grupos preferencia ocupado','me','','','mis-elegir'],
  ['','Pedir más horas de lo habitual (opcional)','horas extra mas solicitar nombramiento','me','','','mis-horas'],
  ['','Consultar el horario de un grupo','horario grupo consultar','table'],
  ['','Ver quién está disponible ahora','disponible ahora en vivo sala maestros','school'],
@@ -818,7 +872,7 @@ function entries(){return (isAdmin()?[
    15. ACCIONES: BOTONES Y CAMPOS
    Todo lo que ocurre al tocar un botón o cambiar un campo y guarda en la base de datos.
    ============================================================================ */
-const DBACTS=['asgSuggest','asgClear','addD','delD','login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx','mkdone'];
+const DBACTS=['asgSuggest','asgClear','addD','delD','login','reg','logout','set','acc','gen','delT','delG','addG','addA','delA','ciclo','addE','delE','addM','delM','saveM','forgot','setpw','sub','cell','noC','clrC','saveC','saveH','pdf1','pdfall','gedit','gclose','gcust','gsadd','gsdel','grst','cadd','cdel','savePg','saveTu','advance','newcode','apT','apA','rej','goto','mfaon','mfaverify','mfaoff','mfalogin','tday','hedit','hclose','hsave','hok','askx','mkdone','claimG','relG','plzOpen','plzClose'];
 document.addEventListener('click',async ev=>{
   const b=ev.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;if(!DBACTS.includes(a))return;
   ev.stopPropagation();if(a!=='delT'&&a!=='delG'&&a!=='advance'&&a!=='delD'&&a!=='asgClear')ui.confirm=null;
@@ -876,7 +930,7 @@ document.addEventListener('click',async ev=>{
       if(!regen()){render();return}
       const rows=S.schedule.map(x=>({grupo:x.g,materia:x.s,teacher_id:x.t,dia:x.d,hora:x.p,school_id:S.prof.school_id}));
       await sb.from('schedule').delete().not('id','is',null);await sb.from('makeups').delete().not('id','is',null);
-      if(rows.length){const r=await sb.from('schedule').insert(rows);if(r.error)ui.msg={ok:0,t:'Error al guardar: '+es(r.error.message)}}
+      if(rows.length){const r=await sb.from('schedule').insert(rows);if(r.error)ui.msg={ok:0,t:'Error al guardar: '+es(r.error.message)};else await sb.from('schools').update({horario_generado_en:new Date().toISOString()}).eq('id',S.prof.school_id)}
       await load();
     }else if(a==='delT'){
       const id=b.dataset.t;if(ui.confirm!==id){ui.confirm=id;render();return}
@@ -900,7 +954,7 @@ document.addEventListener('click',async ev=>{
       if(r.rows.length){const x=await sb.from('assignments').insert(r.rows.map(q=>({school_id:S.prof.school_id,teacher_id:q.t,grupo:q.g,materia:q.s,horas:q.h})));if(x.error){ui.msg={ok:0,t:es(x.error.message)};await load();return}}
       ui.msg={ok:r.missing.length?0:1,t:'Se asignaron '+r.rows.length+' materia(s) o módulo(s). '+(r.missing.length?'Quedan '+r.missing.length+' sin maestro con horas disponibles: mira "Horas por cubrir" y elígelos tú abajo.':'Revisa abajo y cambia lo que quieras.')};await load()
     }else if(a==='asgClear'){if(ui.confirm!=='asgClear'){ui.confirm='asgClear';render();return}
-      ui.confirm=null;const x=await sb.from('assignments').delete().eq('school_id',S.prof.school_id);toast(x.error?es(x.error.message):'Asignaciones quitadas.');await load()
+      ui.confirm=null;const x=await sb.from('assignments').delete().eq('school_id',S.prof.school_id).eq('by_teacher',false);toast(x.error?es(x.error.message):'Asignaciones quitadas.');await load()
     }else if(a==='addD'){const v=$('#dn').value.trim();if(!v){fieldErrors([['dn','Escribe el nombre de la disciplina.']]);return}
       const r=await sb.from('disciplines').insert({school_id:S.prof.school_id,nombre:v,usa_especialidad:$('#de').checked});
       if(r.error)toast(/duplicate|unique/i.test(r.error.message)?'Esa disciplina ya existe.':es(r.error.message));await load()
@@ -972,6 +1026,13 @@ document.addEventListener('click',async ev=>{
     }else if(a==='hok'){const r=await sb.from('teachers').update({extra_autorizadas:+b.dataset.n}).eq('id',b.dataset.id);toast(r.error?es(r.error.message):'Horas extra autorizadas. Genera el horario de nuevo para aplicarlas.');await load()
     }else if(a==='askx'){const r=await sb.rpc('request_extra_hours',{p_n:+$('#xh').value||0});toast(r.error?es(r.error.message):'Solicitud enviada a Dirección.');await load()
     }else if(a==='mkdone'){await sb.from('makeups').delete().eq('id',b.dataset.id);await load()
+    }else if(a==='claimG'){const g=b.dataset.g,r=await sb.rpc('claim_group',{p_grupo:g});toast(r.error?es(r.error.message):claimMsg(g,r.data));await load()
+    }else if(a==='relG'){const r=await sb.rpc('release_group',{p_grupo:b.dataset.g});toast(r.error?es(r.error.message):(r.data&&r.data.ok===false?r.data.msg:'Dejaste el grupo '+b.dataset.g+'. Quedó libre para otros maestros.'));await load()
+    }else if(a==='plzOpen'){const n=Math.round(+$('#plz').value);if(!(n>=1&&n<=60)){fieldErrors([['plz','Escribe de 1 a 60 días.']]);return}
+      const r=await sb.from('schools').update({eleccion_inicio:new Date().toISOString(),eleccion_fin:new Date(Date.now()+n*864e5).toISOString()}).eq('id',S.prof.school_id);
+      toast(r.error?es(r.error.message):'Plazo abierto: los maestros pueden elegir grupo durante '+n+' día(s).');await load()
+    }else if(a==='plzClose'){const r=await sb.from('schools').update({eleccion_fin:new Date().toISOString()}).eq('id',S.prof.school_id);
+      toast(r.error?es(r.error.message):'Plazo cerrado. Genera el horario para que se respeten las elecciones.');await load()
     }else if(a==='tday'){ui.day=+b.dataset.v;render()
     }else if(a==='goto'){go(b.dataset)
     }else if(a==='mfaon'){
