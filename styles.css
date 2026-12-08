@@ -259,7 +259,7 @@ main>.card.detail,main>.ed{grid-column:1/-1;width:100%}
 .card.detail>.btn{justify-self:start}
 @media (min-width:900px){
   .card.detail{grid-template-columns:repeat(auto-fit,minmax(min(100%,520px),1fr));gap:18px 28px;align-items:start}
-  .card.detail>.list,.card.detail>.scroll,.card.detail>small,.card.detail>.subs,.card.detail>.msg,.card.detail>.chips,.card.detail>details,.card.detail>.checks,.card.detail>b,.card.detail>p{grid-column:1/-1}
+  .card.detail>.list,.card.detail>.scroll,.card.detail>.dayseg,.card.detail>h4,.card.detail>small,.card.detail>.subs,.card.detail>.msg,.card.detail>.chips,.card.detail>details,.card.detail>.checks,.card.detail>b,.card.detail>p{grid-column:1/-1}
 }
 @media (max-width:640px){
   .tile{min-height:112px;padding:16px}
