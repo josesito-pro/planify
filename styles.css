@@ -266,3 +266,9 @@ main>.card.detail,main>.ed{grid-column:1/-1;width:100%}
   .detailbar{gap:10px}.detailbar h2{font-size:1.25rem}
   .card.detail{padding:16px}
 }
+
+/* secciones dentro de una tarjeta grande (Mi día) */
+.subsec{display:grid;gap:12px;min-width:0;padding-top:16px;border-top:2px solid var(--line);margin-top:6px}
+.subsec h4{font-size:1.15rem;margin:0}
+.card.detail>.subsec{grid-column:1/-1}
+@media (max-width:640px){.subsec .row>.btn{width:auto}}
