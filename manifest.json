@@ -1,0 +1,16 @@
+{
+  "name": "Planify · Gestión y creación de horarios académicos",
+  "short_name": "Planify",
+  "description": "Horarios equitativos para escuelas, sin sobrecarga de horas para los maestros.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a2a4d",
+  "theme_color": "#0a2a4d",
+  "icons": [
+    { "src": "planify-icon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "planify-icon.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}
