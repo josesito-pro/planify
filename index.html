@@ -1,18 +1,24 @@
 <!doctype html>
 <html lang="es"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://rscorenutlyzflzgsbhm.supabase.co; connect-src https://rscorenutlyzflzgsbhm.supabase.co wss://rscorenutlyzflzgsbhm.supabase.co; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://rscorenutlyzflzgsbhm.supabase.co; connect-src https://rscorenutlyzflzgsbhm.supabase.co wss://rscorenutlyzflzgsbhm.supabase.co; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0a2a4d">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Planify">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Planify · Gestión y creación de horarios académicos</title>
+<link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="planify-icon.png">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script></head>
 <body>
-<div class="wrap"><header class="brandbar" id="brandbar"></header><div class="top" id="top"></div><div id="search" hidden></div><div id="clock"></div><div id="alert"></div><main id="main"></main></div>
+<div class="wrap"><div class="top" id="top"></div><div id="search" hidden></div><div id="clock"></div><div id="alert"></div><main id="main"></main><footer class="bfoot" id="foot"></footer></div>
 <nav id="nav" aria-label="Secciones"></nav>
 <div class="toast" id="toast" hidden role="status"></div>
 <script src="app.js" defer></script>
+<script src="pwa.js" defer></script>
 </body></html>
