@@ -3,7 +3,7 @@
    (así tus actualizaciones de GitHub se ven al recargar). Si no hay internet,
    usa la copia guardada. Solo toca archivos de la propia página: nunca
    intercepta Supabase, correos ni nada de otros dominios. */
-const CACHE = 'planify-v2';
+const CACHE = 'planify-v3';
 const ARCHIVOS = [
   './', 'index.html', 'styles.css', 'app.js', 'pwa.js', 'manifest.json',
   'instalar.html', 'instalar.js', 'planify-logo.png', 'planify-icon.png', 'favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'
