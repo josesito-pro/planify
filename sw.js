@@ -1,6 +1,6 @@
 /* Planify · service worker: red primero y notificaciones */
-const CACHE = 'planify-v4';
-const ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'cookie.js', 'etapa2.js', 'push.js', 'pwa.js', 'manifest.json',
+const CACHE = 'planify-v5';
+const ARCHIVOS = ['./', 'index.html', 'styles.css', 'app.js', 'cookie.js', 'etapa2.js', 'push.js', 'prefectos.js', 'pwa.js', 'manifest.json',
   'instalar.html', 'instalar.js', 'planify-logo.png', 'planify-icon.png', 'favicon.png', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
 self.addEventListener('install', e => e.waitUntil(
   caches.open(CACHE).then(c => Promise.all(ARCHIVOS.map(a => c.add(a).catch(() => {})))).then(() => self.skipWaiting())));
