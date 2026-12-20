@@ -1,125 +1,933 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8">
+<html lang="es">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; manifest-src 'self'; worker-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#0a2a4d">
-<meta name="description" content="Planify crea horarios escolares equitativos y evita la sobrecarga de horas de los maestros. Conoce cómo funciona e instálala en tu celular.">
-<title>Instala Planify · Horarios académicos equitativos</title>
+<meta name="theme-color" content="#f5f7fa" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0b0e14" media="(prefers-color-scheme: dark)">
+<meta name="description" content="Planify organiza los horarios escolares sin choques ni sobrecarga docente y muestra en vivo qué grupos tienen maestro. Conoce cómo funciona e instálala.">
+<title>Planify · Horarios escolares y control en vivo</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <style>
-body{padding-bottom:40px}
-.lp{max-width:960px;margin:0 auto;display:grid;gap:22px;padding-top:calc(16px + env(safe-area-inset-top,0px))}
-.lp h1{font-size:clamp(1.8rem,5vw,2.6rem);line-height:1.12;color:#fff}
-.lp .hero2{background:var(--grad);color:#fff;border-radius:26px;padding:26px 22px;display:grid;gap:16px;border-bottom:6px solid var(--gold);box-shadow:0 12px 32px rgba(10,42,77,.28)}
-.lp .hero2 p{font-size:1.1rem;opacity:.95;max-width:46ch}
-.lp .hero2 .logo{width:min(230px,60%);height:auto;background:#fff;border-radius:20px;padding:10px}
-.lp .acts{display:flex;flex-wrap:wrap;gap:12px}
-.lp .btn.gold{background:var(--gold);color:#0a2a4d;border:0;font-weight:700;border-bottom:4px solid #c88700}
-.lp .btn.light{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.55)}
-.lp a.btn{display:inline-flex;align-items:center;justify-content:center;text-decoration:none}
-.lp h2{font-size:1.5rem;color:var(--title)}
-.grid{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(250px,1fr))}
-.feat{background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:18px;display:grid;gap:8px;box-shadow:0 3px 14px rgba(10,42,77,.07)}
-.feat svg{width:34px;height:34px;stroke:var(--accent);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
-.feat b{font:700 1.1rem var(--display)}
-.steps{display:grid;gap:12px;counter-reset:s}
-.steps>div{display:flex;gap:14px;align-items:flex-start;background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px}
-.demo{display:grid;gap:14px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));align-items:start}
-.demo .card table{min-width:0;font-size:.8rem}
-.demo .tag{justify-self:start}
-.note{font-size:.9rem;color:var(--muted)}
-.inst{display:grid;gap:12px}
-.inst ol{margin:6px 0 0;padding-left:22px;display:grid;gap:6px}
-.ok-msg{display:none;background:var(--good-soft);color:var(--good);padding:12px 14px;border-radius:14px;font-weight:700}
-.hide{display:none!important}
-footer.lpf{text-align:center;color:var(--muted);font-size:.9rem;padding:10px 0}
+  :root {
+    --bg: #f5f7fa;
+    --surface: #ffffff;
+    --raised: #edf1f6;
+    --line: rgba(13, 27, 42, 0.10);
+    --line-strong: rgba(13, 27, 42, 0.18);
+    --ink: #0d1b2a;
+    --ink-2: #3d4f65;
+    --muted: #5c6d82;
+    --navy: #0a2a4d;
+    --accent: #0759a2;
+    --accent-hover: #064985;
+    --accent-ink: #ffffff;
+    --accent-soft: #e8f1fa;
+    --accent-text: #06457d;
+    --now-mark: #c98600;
+    --now-bg: #fff8e6;
+    --ok: #15733f;
+    --ok-bg: #e6f4ec;
+    --bad: #a62626;
+    --bad-bg: #fbeaea;
+    --logo-pad: 0;
+    --logo-bg: transparent;
+    --shadow-sm: 0 1px 2px rgba(13, 27, 42, 0.05);
+    --shadow-panel: 0 12px 32px rgba(13, 27, 42, 0.08), 0 1px 2px rgba(13, 27, 42, 0.04);
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
+    --mono: 'IBM Plex Mono', ui-monospace, Menlo, monospace;
+    color-scheme: light;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0e14;
+      --surface: #111620;
+      --raised: #171f2d;
+      --line: rgba(232, 238, 246, 0.09);
+      --line-strong: rgba(232, 238, 246, 0.18);
+      --ink: #edf1f7;
+      --ink-2: #a5b1c2;
+      --muted: #7f8da3;
+      --accent: #6db3ee;
+      --accent-hover: #8ac4f4;
+      --accent-ink: #08121f;
+      --accent-soft: rgba(109, 179, 238, 0.14);
+      --accent-text: #a5d3f7;
+      --now-mark: #f2a90e;
+      --now-bg: rgba(242, 169, 14, 0.10);
+      --ok: #5bc78b;
+      --ok-bg: rgba(91, 199, 139, 0.14);
+      --bad: #f07d7d;
+      --bad-bg: rgba(240, 125, 125, 0.14);
+      --logo-pad: 4px 6px;
+      --logo-bg: #f1f5f9;
+      --shadow-sm: none;
+      --shadow-panel: 0 20px 48px rgba(0, 0, 0, 0.42);
+      color-scheme: dark;
+    }
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+  html {
+    font-size: 15px;
+    scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font: 400 1rem/1.55 var(--sans);
+    overflow-x: hidden;
+  }
+  img, svg { display: block; max-width: 100%; }
+  a { color: inherit; }
+  button, a { -webkit-tap-highlight-color: transparent; }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .mono {
+    font-family: var(--mono);
+    font-variant-numeric: tabular-nums;
+  }
+  .hide { display: none !important; }
+
+  .container {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding-inline: 24px;
+  }
+
+  /* Barra superior */
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 20;
+    height: 60px;
+    display: flex;
+    align-items: center;
+    background: color-mix(in srgb, var(--bg) 88%, transparent);
+    backdrop-filter: blur(10px);
+    border-bottom: 1px solid var(--line);
+  }
+  .topbar-in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--ink);
+    font-weight: 600;
+    font-size: 1.07rem;
+    letter-spacing: -0.01em;
+  }
+  .brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--logo-bg);
+    padding: var(--logo-pad);
+    border-radius: 6px;
+  }
+  .brand-mark img {
+    height: 24px;
+    width: auto;
+  }
+  .nav-links {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+  }
+  .nav-links a {
+    text-decoration: none;
+    font-size: 0.93rem;
+    color: var(--ink-2);
+    transition: color 150ms var(--ease);
+  }
+  .nav-links a:hover { color: var(--ink); }
+  .nav-cta {
+    display: inline-flex;
+    align-items: center;
+    height: 36px;
+    padding: 0 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+    color: var(--ink);
+    font-size: 0.9rem;
+    font-weight: 500;
+    text-decoration: none;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), transform 120ms var(--ease);
+  }
+  .nav-cta:hover {
+    background: var(--raised);
+    border-color: var(--line-strong);
+  }
+  .nav-cta:active { transform: scale(0.98); }
+
+  /* Botones */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 44px;
+    padding: 0 18px;
+    border-radius: 8px;
+    border: 1px solid transparent;
+    font: 500 0.96rem/1 var(--sans);
+    text-decoration: none;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 150ms var(--ease), border-color 150ms var(--ease), color 150ms var(--ease), transform 120ms var(--ease);
+  }
+  .btn:active { transform: scale(0.98); }
+  .btn-primary {
+    background: var(--accent);
+    color: var(--accent-ink);
+    box-shadow: var(--shadow-sm);
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--ink);
+    border-color: var(--line-strong);
+  }
+  .btn-secondary:hover { background: var(--raised); }
+
+  /* Hero asimétrico */
+  .hero {
+    padding: 64px 0 72px;
+    border-bottom: 1px solid var(--line);
+  }
+  .hero-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.15fr);
+    gap: 48px;
+    align-items: center;
+  }
+  .hero-copy {
+    display: grid;
+    gap: 20px;
+    max-width: 480px;
+  }
+  .hero-kicker {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font: 500 0.82rem/1 var(--mono);
+    color: var(--muted);
+  }
+  .hero-kicker .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 2px;
+    background: var(--now-mark);
+    flex: none;
+  }
+  .hero h1 {
+    margin: 0;
+    font-size: clamp(2.15rem, 3.6vw, 2.95rem);
+    line-height: 1.08;
+    font-weight: 500;
+    letter-spacing: -0.025em;
+    color: var(--ink);
+  }
+  .hero p {
+    margin: 0;
+    font-size: 1.08rem;
+    line-height: 1.55;
+    color: var(--ink-2);
+    max-width: 42ch;
+  }
+  .hero-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-top: 4px;
+  }
+  .ok-msg {
+    display: none;
+    padding: 12px 14px;
+    border-radius: 8px;
+    background: var(--ok-bg);
+    color: var(--ok);
+    font-size: 0.93rem;
+    font-weight: 500;
+    border: 1px solid color-mix(in srgb, var(--ok) 25%, transparent);
+  }
+  .hero-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 16px;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+    font-size: 0.87rem;
+    color: var(--muted);
+  }
+
+  /* Vista previa real del producto (momento principal) */
+  .preview {
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 16px;
+    box-shadow: var(--shadow-panel);
+    overflow: hidden;
+  }
+  .pv-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    background: var(--raised);
+    border-bottom: 1px solid var(--line);
+  }
+  .pv-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .pv-time {
+    font: 500 0.8rem/1 var(--mono);
+    color: var(--ink-2);
+    font-variant-numeric: tabular-nums;
+  }
+  .pv-status {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border-bottom: 1px solid var(--line);
+  }
+  .pv-stat {
+    background: var(--surface);
+    padding: 12px 14px;
+    display: grid;
+    gap: 4px;
+  }
+  .pv-stat span {
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .pv-stat strong {
+    font: 500 1.2rem/1.1 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--ink);
+  }
+  .pv-stat strong.is-alert { color: var(--bad); }
+  .pv-table-wrap {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .pv-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8rem;
+    table-layout: fixed;
+    min-width: 480px;
+  }
+  .pv-table th,
+  .pv-table td {
+    padding: 10px 8px;
+    border-bottom: 1px solid var(--line);
+    border-right: 1px solid var(--line);
+    text-align: left;
+    vertical-align: top;
+  }
+  .pv-table th:last-child,
+  .pv-table td:last-child { border-right: 0; }
+  .pv-table tbody tr:last-child th,
+  .pv-table tbody tr:last-child td { border-bottom: 0; }
+  .pv-table thead th {
+    background: var(--raised);
+    color: var(--ink-2);
+    font-weight: 500;
+    font-size: 0.78rem;
+    padding: 8px;
+  }
+  .pv-table .col-hora {
+    width: 68px;
+    white-space: nowrap;
+    font: 500 0.78rem/1.2 var(--mono);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .pv-table td strong {
+    display: block;
+    font-weight: 500;
+    color: var(--ink);
+    line-height: 1.25;
+  }
+  .pv-table td span {
+    display: block;
+    color: var(--muted);
+    font-size: 0.74rem;
+    margin-top: 2px;
+  }
+  .pv-table tr.is-now th.col-hora {
+    color: var(--ink);
+    box-shadow: inset 3px 0 0 var(--now-mark);
+    background: var(--now-bg);
+  }
+  .pv-table tr.is-now td { background: var(--now-bg); }
+  .pv-table tr.is-now td.is-uncovered {
+    background: var(--bad-bg);
+  }
+  .pv-table tr.is-now td.is-uncovered strong { color: var(--bad); }
+  .pv-table tr.is-receso th,
+  .pv-table tr.is-receso td {
+    background: var(--raised);
+    color: var(--muted);
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 0.78rem;
+  }
+  .pv-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 10px 16px;
+    background: var(--raised);
+    border-top: 1px solid var(--line);
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  .legend-now {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink-2);
+  }
+  .legend-now i {
+    display: inline-block;
+    width: 3px;
+    height: 12px;
+    border-radius: 2px;
+    background: var(--now-mark);
+  }
+
+  /* Secciones */
+  .section {
+    padding: 64px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .sec-head {
+    display: grid;
+    gap: 8px;
+    max-width: 58ch;
+    margin-bottom: 32px;
+  }
+  .sec-head h2 {
+    margin: 0;
+    font-size: 1.6rem;
+    line-height: 1.2;
+    font-weight: 500;
+    letter-spacing: -0.015em;
+    color: var(--ink);
+  }
+  .sec-head p {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.98rem;
+  }
+
+  /* Qué hace: cuadrícula con líneas finas */
+  .feat-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+  .feat {
+    background: var(--surface);
+    padding: 24px;
+    display: grid;
+    gap: 10px;
+    align-content: start;
+  }
+  .feat-top {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+  }
+  .feat-top svg {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    stroke: var(--muted);
+    fill: none;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+  .feat h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .feat p {
+    margin: 0;
+    font-size: 0.92rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+
+  /* Cómo se usa: 4 pasos alineados */
+  .steps {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 24px;
+  }
+  .step {
+    display: grid;
+    gap: 10px;
+    align-content: start;
+    padding-top: 16px;
+    border-top: 2px solid var(--line-strong);
+  }
+  .step-num {
+    font: 500 0.85rem/1 var(--mono);
+    color: var(--accent-text);
+    font-variant-numeric: tabular-nums;
+  }
+  .step h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 500;
+    line-height: 1.3;
+    color: var(--ink);
+  }
+  .step p {
+    margin: 0;
+    font-size: 0.9rem;
+    line-height: 1.5;
+    color: var(--ink-2);
+  }
+
+  /* Franja de registro de plantel */
+  .school-cta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 28px 32px;
+    border-radius: 12px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+  }
+  .school-cta-copy {
+    display: grid;
+    gap: 8px;
+    max-width: 58ch;
+  }
+  .school-cta h2 {
+    margin: 0;
+    font-size: 1.35rem;
+    font-weight: 500;
+    letter-spacing: -0.01em;
+  }
+  .school-cta p {
+    margin: 0;
+    color: var(--ink-2);
+    font-size: 0.95rem;
+  }
+
+  /* Guías de instalación */
+  .inst-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 16px;
+  }
+  .inst-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 24px;
+    display: grid;
+    gap: 12px;
+    align-content: start;
+    transition: border-color 150ms var(--ease);
+  }
+  .inst-card h3 {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 500;
+    color: var(--ink);
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--line);
+  }
+  .inst-card ol {
+    margin: 0;
+    padding-left: 20px;
+    display: grid;
+    gap: 8px;
+    color: var(--ink-2);
+    font-size: 0.92rem;
+    line-height: 1.5;
+  }
+  .inst-card li strong {
+    font-weight: 500;
+    color: var(--ink);
+  }
+  .inst-foot {
+    margin-top: 24px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+
+  /* Pie */
+  .footer {
+    padding: 32px 0 40px;
+    color: var(--muted);
+    font-size: 0.88rem;
+  }
+  .footer-in {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .footer a {
+    color: var(--ink-2);
+    text-decoration: none;
+  }
+  .footer a:hover { color: var(--ink); }
+
+  /* Entrada sutil única */
+  @keyframes enterUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .hero-copy, .preview {
+    animation: enterUp 360ms var(--ease) both;
+  }
+  .preview { animation-delay: 60ms; }
+
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation: none !important;
+      transition: none !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  /* Responsive */
+  @media (max-width: 960px) {
+    .hero-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 32px;
+    }
+    .hero-copy { max-width: 60ch; }
+    .feat-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .inst-grid { grid-template-columns: minmax(0, 1fr); }
+    .school-cta {
+      flex-direction: column;
+      align-items: flex-start;
+    }
+  }
+  @media (max-width: 640px) {
+    .container { padding-inline: 16px; }
+    .nav-links { display: none; }
+    .hero { padding: 40px 0 48px; }
+    .hero-acts { flex-direction: column; }
+    .hero-acts .btn { width: 100%; }
+    .section { padding: 48px 0; }
+    .feat-grid { grid-template-columns: minmax(0, 1fr); }
+    .steps { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .school-cta { padding: 20px; }
+    .school-cta .btn { width: 100%; }
+    .inst-foot .btn { width: 100%; }
+    .pv-foot { flex-direction: column; align-items: flex-start; gap: 4px; }
+  }
 </style>
 </head>
 <body>
-<div class="lp">
 
-<section class="hero2">
-  <img class="logo" src="planify-logo.png" alt="Planify, gestión y creación de horarios académicos">
-  <h1>Horarios escolares justos, sin sobrecargar a los maestros</h1>
-  <p>Planify reparte las clases de tu plantel de forma equitativa, sin choques de horario, y avisa en vivo cuando un grupo se queda sin maestro.</p>
-  <div class="acts">
-    <button class="btn gold big" id="btnInstalar" type="button">Instalar Planify</button>
-    <a class="btn light big" href="./">Abrir Planify en el navegador</a>
+<header class="topbar">
+  <div class="container topbar-in">
+    <a class="brand" href="./">
+      <span class="brand-mark"><img src="planify-icon.png" alt=""></span>
+      <span>Planify</span>
+    </a>
+    <nav class="nav-links" aria-label="Secciones">
+      <a href="#funciones">Funciones</a>
+      <a href="#como-se-usa">Cómo se usa</a>
+      <a href="#instalar">Instalar</a>
+    </nav>
+    <a class="nav-cta" href="./">Entrar</a>
   </div>
-  <div class="ok-msg" id="yaInst">Planify ya está instalada en este dispositivo.</div>
-</section>
+</header>
 
-<section class="card">
-  <h2>Qué hace Planify</h2>
-  <div class="grid">
-    <div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg><b>Horario automático</b><span>Con un clic genera el horario de todos los grupos, repartiendo las materias según la disciplina y el turno de cada maestro.</span></div>
-    <div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg><b>Carga equitativa</b><span>Respeta el tope de horas de cada nombramiento (20, 30 o 40 h) y reparte el trabajo de forma proporcional.</span></div>
-    <div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><b>En vivo</b><span>Muestra qué grupos tienen maestro en este momento. Si alguien falta, avisa a los maestros libres para cubrir la clase.</span></div>
-    <div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg><b>PDF oficial</b><span>Imprime el horario de cada salón con el formato de hoja oficial, con logo, tutor y firmas.</span></div>
-    <div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg><b>Seguridad</b><span>Cada escuela ve solo sus datos. Dirección aprueba cada cuenta y puede activar verificación en dos pasos.</span></div>
-    <div class="feat"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><b>Funciona como app</b><span>Se instala en el celular o la computadora, abre en pantalla completa y no ocupa casi espacio.</span></div>
-  </div>
-</section>
+<main>
+  <section class="hero">
+    <div class="container hero-grid">
+      <div class="hero-copy">
+        <div class="hero-kicker"><span class="dot" aria-hidden="true"></span><span>Control de horarios escolares · CETis 22</span></div>
+        <h1>Horarios escolares justos, sin sobrecarga docente</h1>
+        <p>Planify genera los horarios de todo el plantel sin choques y permite verificar en vivo qué grupos tienen maestro.</p>
+        <div class="hero-acts">
+          <button class="btn btn-primary" id="btnInstalar" type="button">Instalar Planify</button>
+          <a class="btn btn-secondary" href="./">Abrir en el navegador</a>
+        </div>
+        <div class="ok-msg" id="yaInst">Planify ya está instalada en este dispositivo</div>
+        <div class="hero-meta">
+          <span>Docentes, dirección y prefectura</span>
+          <span>Modo claro y oscuro</span>
+          <span>Sin tienda de apps</span>
+        </div>
+      </div>
 
-<section class="card">
-  <h2>Así se ve</h2>
-  <p class="note">Ilustración con datos inventados para mostrar el funcionamiento.</p>
-  <div class="demo">
-    <div class="card" aria-label="Ilustración de la pantalla En vivo">
-      <span class="chip info tag">En vivo</span>
-      <div class="row"><div><div class="big">5 de 6</div><small>grupos con maestro</small></div><span class="chip bad">1 sin cubrir</span></div>
-      <div class="list">
-        <div class="li"><div><b>1A</b> · Matemáticas<br><small>Docente 1</small></div><span class="chip ok">En clase</span></div>
-        <div class="li"><div><b>3B</b> · Inglés<br><small>Docente 2 no asistirá</small></div><span class="chip bad">Sin maestro</span></div>
-        <div class="li"><div><b>5A</b> · Programación<br><small>Docente 3</small></div><span class="chip ok">En clase</span></div>
+      <div class="preview" aria-label="Vista previa de horarios y estado en vivo">
+        <div class="pv-bar">
+          <div class="pv-title">Grupo 3A · Turno matutino</div>
+          <div class="pv-time">07:50 · En clase</div>
+        </div>
+        <div class="pv-status">
+          <div class="pv-stat">
+            <span>Grupos activos</span>
+            <strong>6</strong>
+          </div>
+          <div class="pv-stat">
+            <span>Con maestro</span>
+            <strong>5</strong>
+          </div>
+          <div class="pv-stat">
+            <span>Sin cubrir</span>
+            <strong class="is-alert">1</strong>
+          </div>
+        </div>
+        <div class="pv-table-wrap">
+          <table class="pv-table">
+            <thead>
+              <tr>
+                <th class="col-hora">Hora</th>
+                <th>Lun</th>
+                <th>Mar</th>
+                <th>Mié</th>
+                <th>Jue</th>
+                <th>Vie</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <th class="col-hora">07:00</th>
+                <td><strong>Matemáticas</strong><span>Doc. 1</span></td>
+                <td><strong>Inglés</strong><span>Doc. 2</span></td>
+                <td><strong>Matemáticas</strong><span>Doc. 1</span></td>
+                <td><strong>Ética</strong><span>Doc. 4</span></td>
+                <td><strong>Matemáticas</strong><span>Doc. 1</span></td>
+              </tr>
+              <tr class="is-now">
+                <th class="col-hora">07:50</th>
+                <td><strong>Inglés</strong><span>Doc. 2</span></td>
+                <td class="is-uncovered"><strong>Sin cubrir</strong><span>Por asignar</span></td>
+                <td><strong>Química</strong><span>Doc. 5</span></td>
+                <td><strong>Inglés</strong><span>Doc. 2</span></td>
+                <td><strong>Ética</strong><span>Doc. 4</span></td>
+              </tr>
+              <tr>
+                <th class="col-hora">08:40</th>
+                <td><strong>Química</strong><span>Doc. 5</span></td>
+                <td><strong>Ética</strong><span>Doc. 4</span></td>
+                <td><strong>Inglés</strong><span>Doc. 2</span></td>
+                <td><strong>Matemáticas</strong><span>Doc. 1</span></td>
+                <td><strong>Química</strong><span>Doc. 5</span></td>
+              </tr>
+              <tr class="is-receso">
+                <th class="col-hora">09:30</th>
+                <td colspan="5" class="mono">Receso · 09:30–10:00</td>
+              </tr>
+              <tr>
+                <th class="col-hora">10:00</th>
+                <td><strong>Programación</strong><span>Doc. 3</span></td>
+                <td><strong>Programación</strong><span>Doc. 3</span></td>
+                <td><strong>Tutoría</strong><span>Doc. 1</span></td>
+                <td><strong>Química</strong><span>Doc. 5</span></td>
+                <td><strong>Inglés</strong><span>Doc. 2</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pv-foot">
+          <span class="legend-now"><i aria-hidden="true"></i>Hora actual</span>
+          <span>Vista ilustrativa con datos ficticios</span>
+        </div>
       </div>
     </div>
-    <div class="card" aria-label="Ilustración de un horario">
-      <span class="chip info tag">Horarios</span>
-      <div class="scroll"><table>
-        <thead><tr><th>Hora</th><th>Lun</th><th>Mar</th><th>Mié</th><th>Jue</th><th>Vie</th></tr></thead>
-        <tbody>
-          <tr><th class="mono">07:00</th><td><b>Mate</b><span>Doc. 1</span></td><td><b>Inglés</b><span>Doc. 2</span></td><td><b>Mate</b><span>Doc. 1</span></td><td><b>Ética</b><span>Doc. 4</span></td><td><b>Mate</b><span>Doc. 1</span></td></tr>
-          <tr><th class="mono">07:50</th><td><b>Inglés</b><span>Doc. 2</span></td><td><b>Mate</b><span>Doc. 1</span></td><td><b>Química</b><span>Doc. 5</span></td><td><b>Inglés</b><span>Doc. 2</span></td><td><b>Ética</b><span>Doc. 4</span></td></tr>
-          <tr><th class="mono">08:40</th><td><b>Química</b><span>Doc. 5</span></td><td><b>Ética</b><span>Doc. 4</span></td><td><b>Inglés</b><span>Doc. 2</span></td><td><b>Mate</b><span>Doc. 1</span></td><td><b>Química</b><span>Doc. 5</span></td></tr>
-        </tbody></table></div>
+  </section>
+
+  <section class="section" id="funciones">
+    <div class="container">
+      <div class="sec-head">
+        <h2>Qué resuelve Planify</h2>
+        <p>Un solo sistema para armar el horario del semestre, cubrir faltas del día y verificar asistencia por salón.</p>
+      </div>
+      <div class="feat-grid">
+        <article class="feat">
+          <div class="feat-top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+            <h3>Horario automático</h3>
+          </div>
+          <p>Genera el horario de todos los grupos repartiendo las materias según disciplina y turno de cada docente, sin empalmes.</p>
+        </article>
+        <article class="feat">
+          <div class="feat-top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M5 8l7-5 7 5M5 16l7 5 7-5"/></svg>
+            <h3>Carga equitativa</h3>
+          </div>
+          <p>Respeta el tope de horas de cada nombramiento (20, 30 o 40 h) y distribuye el trabajo de forma proporcional.</p>
+        </article>
+        <article class="feat">
+          <div class="feat-top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            <h3>Seguimiento en vivo</h3>
+          </div>
+          <p>Muestra qué grupos tienen maestro en el momento y avisa a los docentes disponibles cuando hace falta cubrir una clase.</p>
+        </article>
+        <article class="feat">
+          <div class="feat-top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9"/></svg>
+            <h3>Verificación de prefectura</h3>
+          </div>
+          <p>Los prefectos pasan lista por zona desde el celular, incluso con mala señal, enviando el registro cuando vuelve la conexión.</p>
+        </article>
+        <article class="feat">
+          <div class="feat-top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5"/></svg>
+            <h3>Hoja oficial imprimible</h3>
+          </div>
+          <p>Exporta el horario de cada salón listo para imprimir en PDF con el formato escolar, logo del plantel, tutor y firmas.</p>
+        </article>
+        <article class="feat">
+          <div class="feat-top">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg>
+            <h3>Acceso controlado</h3>
+          </div>
+          <p>Cada plantel consulta solo sus propios datos. Dirección aprueba cada cuenta y puede activar verificación en dos pasos.</p>
+        </article>
+      </div>
     </div>
+  </section>
+
+  <section class="section" id="como-se-usa">
+    <div class="container">
+      <div class="sec-head">
+        <h2>Cómo se pone en marcha</h2>
+        <p>Cuatro pasos ordenados desde la configuración inicial hasta la publicación del horario.</p>
+      </div>
+      <div class="steps">
+        <div class="step">
+          <span class="step-num">01</span>
+          <h3>Dirección configura el plantel</h3>
+          <p>Registra nombre, logo, jornada, receso, asignaturas por semestre, especialidades y grupos.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">02</span>
+          <h3>El personal solicita acceso</h3>
+          <p>Cada docente crea su cuenta con la clave del plantel (CCT), turno y correo. Dirección aprueba la solicitud.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">03</span>
+          <h3>Disciplinas y plazo de elección</h3>
+          <p>Dirección asigna disciplinas y nombramiento, y abre el periodo para que los docentes elijan sus grupos.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">04</span>
+          <h3>Generación y ajustes</h3>
+          <p>Se genera el horario sin choques. Después puede ajustarse celda por celda e imprimirse por grupo.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section">
+    <div class="container">
+      <div class="school-cta">
+        <div class="school-cta-copy">
+          <h2>¿Tu escuela aún no usa Planify?</h2>
+          <p>Dirección o quien administrará el sistema puede enviar la solicitud de su plantel para revisión y activación. Después el personal se registra con la clave del plantel.</p>
+        </div>
+        <a class="btn btn-primary" href="./#registrar-escuela">Registrar mi escuela</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="instalar">
+    <div class="container">
+      <div class="sec-head">
+        <h2>Instalar en tu dispositivo</h2>
+        <p>Funciona como aplicación desde el navegador, en pantalla completa y sin ocupar casi espacio.</p>
+      </div>
+      <div class="inst-grid">
+        <div class="inst-card" id="guiaAndroid">
+          <h3>Android (Chrome)</h3>
+          <ol>
+            <li>Toca <strong>Instalar Planify</strong> en la parte superior.</li>
+            <li>Si no aparece el aviso, abre el menú de tres puntos del navegador.</li>
+            <li>Elige <strong>Instalar app</strong> o <strong>Agregar a pantalla de inicio</strong>.</li>
+          </ol>
+        </div>
+        <div class="inst-card" id="guiaIphone">
+          <h3>iPhone o iPad (Safari)</h3>
+          <ol>
+            <li>Abre esta página directamente en <strong>Safari</strong>.</li>
+            <li>Toca el botón <strong>Compartir</strong> (cuadro con flecha hacia arriba).</li>
+            <li>Selecciona <strong>Agregar a pantalla de inicio</strong> y confirma.</li>
+          </ol>
+        </div>
+        <div class="inst-card" id="guiaPc">
+          <h3>Computadora (Chrome o Edge)</h3>
+          <ol>
+            <li>Haz clic en <strong>Instalar Planify</strong> al inicio de esta página.</li>
+            <li>O usa el ícono de instalar al final de la barra de direcciones.</li>
+            <li>Confirma con <strong>Instalar</strong>.</li>
+          </ol>
+        </div>
+      </div>
+      <div class="inst-foot">
+        <a class="btn btn-secondary" href="./">Entrar a Planify</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <div class="container footer-in">
+    <span>Planify · Proyecto del CETis 22, Tampico, Tamaulipas</span>
+    <a href="./">Ir al inicio de sesión</a>
   </div>
-</section>
+</footer>
 
-<section class="card">
-  <h2>Cómo se usa</h2>
-  <div class="steps">
-    <div><span class="num">1</span><div><b>Dirección configura la escuela</b><br><small>Nombre, logo, jornada y receso, asignaturas por semestre, especialidades y grupos.</small></div></div>
-    <div><span class="num">2</span><div><b>Los maestros crean su cuenta</b><br><small>Con la clave del plantel (CCT), su nombre, turno y correo. Dirección aprueba la solicitud.</small></div></div>
-    <div><span class="num">3</span><div><b>Dirección define disciplinas y abre el plazo</b><br><small>Indica qué disciplinas da cada maestro y su nombramiento, y abre un periodo para que cada maestro elija sus grupos.</small></div></div>
-    <div><span class="num">4</span><div><b>Se genera el horario</b><br><small>Un clic y Planify reparte todo sin choques. Después se puede ajustar celda por celda e imprimir.</small></div></div>
-  </div>
-</section>
-
-<section class="card">
-  <h2>¿Tu escuela aún no usa Planify?</h2>
-  <small>Dirección o quien administrará el sistema puede enviar la solicitud de su plantel. El equipo de Planify la revisa antes de activarla. Después, los maestros crean su cuenta con la clave del plantel.</small>
-  <div class="acts"><a class="btn primary big" href="./#registrar-escuela">Registrar mi escuela</a></div>
-</section>
-
-<section class="card inst" id="instalar">
-  <h2>Instala la app</h2>
-  <small>Es gratis y no necesitas tienda de aplicaciones.</small>
-  <div class="grid">
-    <div class="feat" id="guiaAndroid"><b>Android (Chrome)</b><ol><li>Toca el botón <b class="k">Instalar Planify</b> de arriba.</li><li>Si no aparece, abre el menú de tres puntos del navegador.</li><li>Elige <b class="k">Instalar app</b> o <b class="k">Agregar a pantalla de inicio</b>.</li></ol></div>
-    <div class="feat" id="guiaIphone"><b>iPhone o iPad (Safari)</b><ol><li>Abre esta página en <b class="k">Safari</b>.</li><li>Toca el botón <b class="k">Compartir</b> (cuadro con flecha hacia arriba).</li><li>Elige <b class="k">Agregar a pantalla de inicio</b> y toca <b class="k">Agregar</b>.</li></ol></div>
-    <div class="feat" id="guiaPc"><b>Computadora (Chrome o Edge)</b><ol><li>Toca el botón <b class="k">Instalar Planify</b>.</li><li>O busca el ícono de instalar al final de la barra de direcciones.</li><li>Confirma con <b class="k">Instalar</b>.</li></ol></div>
-  </div>
-  <div class="acts"><a class="btn primary big" href="./">Entrar a Planify</a></div>
-</section>
-
-<footer class="lpf">Planify · Proyecto del CETis 22, Tampico, Tamaulipas</footer>
-</div>
 <script src="instalar.js" defer></script>
-</body></html>
+</body>
+</html>
